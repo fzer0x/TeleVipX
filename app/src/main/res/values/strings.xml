@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">TeleVip X</string>
+    <string name="xposed_description">TeleVip X — Extra features for Telegram clients (libxposed API 102)</string>
+</resources>
