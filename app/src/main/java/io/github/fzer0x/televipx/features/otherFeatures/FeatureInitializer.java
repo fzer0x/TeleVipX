@@ -1,5 +1,7 @@
 package io.github.fzer0x.televipx.features.otherFeatures;
 
+import java.lang.reflect.Field;
+
 import io.github.fzer0x.televipx.Class.ClassLoad;
 import io.github.fzer0x.televipx.Class.ClassNames;
 import io.github.fzer0x.televipx.base.BaseMethodHook;
@@ -17,54 +19,75 @@ public class FeatureInitializer {
     public static void init() {
 
         try {
-            if (!FeatureStateManager.isChatEnabled() || !FeatureStateManager.isProfileEnabled()) {
-
-                Class<?> actionBarClass = ReflectHelper.findClassIfExists(
-                        Obfuscate.getClassName("org.telegram.ui.ActionBar.ActionBar"),
-                        Utils.classLoader
-                );
-
-                HMethod.hookMethod(
-                        actionBarClass,
-                        Obfuscate.getMethodName("ActionBar", "setActionBarMenuOnItemClick"), ClassLoad.getClass(ClassNames.ACTION_BAR_MENU_ON_ITEM_CLICK),
-                        new BaseMethodHook("init:ActionBar#setActionBarMenuOnItemClick") {
-                            @Override
-                            protected void beforeMethod(MethodHookParam param) {
-
-                                Object clazz = param.args[0];
-
-                                if (clazz == null) return;
-
-                                String name = clazz.getClass().getName();
-                                Object outer = null;
-                                try {
-                                    outer = ReflectHelper.getObjectField(clazz, Obfuscate.getFieldName("ChatActivity", "this$0"));
-                                } catch (Throwable ignored) {}
-                                Class<?> chatCls = ClassLoad.getClass(ClassNames.CHAT_ACTIVITY, Utils.classLoader, false);
-                                Class<?> profileCls = ClassLoad.getClass(ClassNames.PROFILE_ACTIVITY, Utils.classLoader, false);
-
-                                boolean isChat = name.contains("ChatActivity") || (chatCls != null && chatCls.isInstance(outer));
-                                boolean isProfile = name.contains("ProfileActivity") || (profileCls != null && profileCls.isInstance(outer));
-
-                                if (isChat && !FeatureStateManager.isChatEnabled()) {
-                                    FeatureStateManager.saveChat(name);
-                                    ChatHook.init(name);
-                                }
-
-                                if (isProfile && !FeatureStateManager.isProfileEnabled()) {
-                                    FeatureStateManager.saveProfile(name);
-                                    ProfileHook.init(name);
-                                }
-                            }
-                        });
-
-            } else {
+            if (FeatureStateManager.isChatEnabled()) {
                 ChatHook.init(FeatureStateManager.getChatClass());
+            }
+            if (FeatureStateManager.isProfileEnabled()) {
                 ProfileHook.init(FeatureStateManager.getProfileClass());
             }
+
+            // Always hook ActionBar#setActionBarMenuOnItemClick so any newly discovered or updated
+            // ChatActivity/ProfileActivity listener class is hooked immediately (even if a stale
+            // class name was previously cached in FeatureStateManager).
+            Class<?> actionBarClass = ReflectHelper.findClassIfExists(
+                    Obfuscate.getClassName("org.telegram.ui.ActionBar.ActionBar"),
+                    Utils.classLoader
+            );
+
+            HMethod.hookMethod(
+                    actionBarClass,
+                    Obfuscate.getMethodName("ActionBar", "setActionBarMenuOnItemClick"), ClassLoad.getClass(ClassNames.ACTION_BAR_MENU_ON_ITEM_CLICK),
+                    new BaseMethodHook("init:ActionBar#setActionBarMenuOnItemClick") {
+                        @Override
+                        protected void beforeMethod(MethodHookParam param) {
+
+                            Object clazz = param.args[0];
+
+                            if (clazz == null) return;
+
+                            String name = clazz.getClass().getName();
+                            Class<?> chatCls = ClassLoad.getClass(ClassNames.CHAT_ACTIVITY, Utils.classLoader, false);
+                            Class<?> profileCls = ClassLoad.getClass(ClassNames.PROFILE_ACTIVITY, Utils.classLoader, false);
+                            Object outer = findOuterFragment(clazz, chatCls, profileCls);
+
+                            boolean isChat = name.contains("ChatActivity") || (chatCls != null && chatCls.isInstance(outer));
+                            boolean isProfile = name.contains("ProfileActivity") || (profileCls != null && profileCls.isInstance(outer));
+
+                            if (isChat) {
+                                if (!name.equals(FeatureStateManager.getChatClass())) {
+                                    FeatureStateManager.saveChat(name);
+                                }
+                                ChatHook.init(name);
+                            }
+
+                            if (isProfile && !FeatureStateManager.isProfileEnabled()) {
+                                FeatureStateManager.saveProfile(name);
+                                ProfileHook.init(name);
+                            }
+                        }
+                    });
 
         } catch (Throwable t) {
             Logger.e(t);
         }
+    }
+
+    private static Object findOuterFragment(Object clickListener, Class<?> chatCls, Class<?> profileCls) {
+        try {
+            Object outer = ReflectHelper.getObjectField(clickListener, Obfuscate.getFieldName("ChatActivity", "this$0"));
+            if (outer != null) return outer;
+        } catch (Throwable ignored) {}
+        try {
+            for (Field f : clickListener.getClass().getDeclaredFields()) {
+                Class<?> ft = f.getType();
+                if ((chatCls != null && chatCls.isAssignableFrom(ft))
+                        || (profileCls != null && profileCls.isAssignableFrom(ft))) {
+                    f.setAccessible(true);
+                    Object val = f.get(clickListener);
+                    if (val != null) return val;
+                }
+            }
+        } catch (Throwable ignored) {}
+        return null;
     }
 }

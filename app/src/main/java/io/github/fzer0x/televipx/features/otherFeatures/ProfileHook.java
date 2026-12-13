@@ -1,5 +1,7 @@
 package io.github.fzer0x.televipx.features.otherFeatures;
 
+import java.lang.reflect.Field;
+
 import io.github.fzer0x.televipx.Class.ClassLoad;
 import io.github.fzer0x.televipx.Class.ClassNames;
 import io.github.fzer0x.televipx.Clients.ClientManager;
@@ -28,7 +30,10 @@ public class ProfileHook {
         if (initialized || className == null) return;
 
         Class<?> clazz = ClassLoad.getClass(className);
-        if (clazz == null) FeatureStateManager.reset();
+        if (clazz == null) {
+            FeatureStateManager.reset();
+            return;
+        }
 
         initialized = true;
 
@@ -73,7 +78,8 @@ public class ProfileHook {
                 int id = (int) param.args[0];
 
                 if (id == 8353847) {
-                    final Object thisClass = ReflectHelper.getObjectField(param.thisObject, Obfuscate.getFieldName("ProfileActivity", "this$0"));
+                    final Object thisClass = findOuterProfileActivity(param.thisObject);
+                    if (thisClass == null) return;
                     ProfileActivity profile = new ProfileActivity(thisClass);
 
                     AlertDialog alertDialog = new AlertDialog(Utils.getCurrentActivity());
@@ -88,7 +94,8 @@ public class ProfileHook {
                     alertDialog.setPositiveButton(Translator.get(Keys.Done), null);
                     alertDialog.show();
                 } else if (id == PerChatPrivacyDialog.MENU_ID_CHAT_PRIVACY) {
-                    final Object thisClass = ReflectHelper.getObjectField(param.thisObject, Obfuscate.getFieldName("ProfileActivity", "this$0"));
+                    final Object thisClass = findOuterProfileActivity(param.thisObject);
+                    if (thisClass == null) return;
                     ProfileActivity profile = new ProfileActivity(thisClass);
                     long targetDialogId = getDialogID(profile);
                     if (targetDialogId != 0L) {
@@ -117,6 +124,29 @@ public class ProfileHook {
         long cid = profile.getChatId();
         if (cid != 0L) return -Math.abs(cid);
         return 0L;
+    }
+
+    private static Object findOuterProfileActivity(Object clickListener) {
+        if (clickListener == null) return null;
+        Class<?> profileCls = ClassLoad.getClass(ClassNames.PROFILE_ACTIVITY, Utils.classLoader, false);
+        try {
+            Object outer = ReflectHelper.getObjectField(clickListener, Obfuscate.getFieldName("ProfileActivity", "this$0"));
+            if (outer != null && (profileCls == null || profileCls.isInstance(outer))) {
+                return outer;
+            }
+        } catch (Throwable ignored) {}
+        if (profileCls != null) {
+            try {
+                for (Field f : clickListener.getClass().getDeclaredFields()) {
+                    if (profileCls.isAssignableFrom(f.getType())) {
+                        f.setAccessible(true);
+                        Object val = f.get(clickListener);
+                        if (val != null) return val;
+                    }
+                }
+            } catch (Throwable ignored) {}
+        }
+        return null;
     }
 
 }

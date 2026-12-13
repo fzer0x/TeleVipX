@@ -347,13 +347,19 @@ public final class XposedRuntime {
         if (isApi102OrHigher()) {
             XposedInterface.HookHandle oldHandle = pendingOldHandlesById.remove(hookId);
             if (oldHandle != null) {
-                try {
-                    XposedInterface.HookHandle replaced = oldHandle.replaceHook(hooker);
-                    activeHandles.put(hookId, replaced);
-                    recordHookSuccess(owner, hookId);
-                    return replaced;
-                } catch (Throwable t) {
-                    log(Log.WARN, DEFAULT_TAG, "replaceHook failed for " + hookId + ", falling back to fresh hook", t);
+                if (executable.equals(oldHandle.getExecutable())) {
+                    try {
+                        XposedInterface.HookHandle replaced = oldHandle.replaceHook(hooker);
+                        activeHandles.put(hookId, replaced);
+                        recordHookSuccess(owner, hookId);
+                        return replaced;
+                    } catch (Throwable t) {
+                        log(Log.WARN, DEFAULT_TAG, "replaceHook failed for active/old " + hookId + ", falling back to fresh hook", t);
+                    }
+                } else {
+                    try {
+                        oldHandle.unhook();
+                    } catch (Throwable ignored) {}
                 }
             }
         }
@@ -361,7 +367,7 @@ public final class XposedRuntime {
         // Prevent duplicate handles if the same hookId is re-installed in the same generation
         XposedInterface.HookHandle existing = activeHandles.remove(hookId);
         if (existing != null) {
-            if (isApi102OrHigher()) {
+            if (isApi102OrHigher() && executable.equals(existing.getExecutable())) {
                 try {
                     XposedInterface.HookHandle replaced = existing.replaceHook(hooker);
                     activeHandles.put(hookId, replaced);

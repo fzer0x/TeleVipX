@@ -1,5 +1,6 @@
 package io.github.fzer0x.televipx;
 
+
 import android.app.Activity;
 import android.content.pm.ApplicationInfo;
 import android.os.Bundle;
