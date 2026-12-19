@@ -6,14 +6,23 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+
 import org.junit.Before;
 import org.junit.Test;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -21,16 +30,21 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import io.github.fzer0x.televipx.Configs.ConfigBackupManager;
+import io.github.fzer0x.televipx.Configs.ConfigPresets;
 import io.github.fzer0x.televipx.Database.MessageDatabase;
+import io.github.fzer0x.televipx.features.messages.KeywordFilter;
+import io.github.fzer0x.televipx.language.Keys;
 import io.github.fzer0x.televipx.base.BaseMethodHook;
 import io.github.fzer0x.televipx.base.MethodHookParam;
 import io.github.fzer0x.televipx.base.MethodReplacement;
 import io.github.fzer0x.televipx.features.FeatureModule;
 import io.github.fzer0x.televipx.features.ghostMode.GhostModeExceptions;
+import io.github.fzer0x.televipx.features.ghostMode.GhostSchedule;
 import io.github.fzer0x.televipx.features.ghostMode.HideSeen;
 import io.github.fzer0x.televipx.features.media.SecretMediaSave;
 import io.github.fzer0x.televipx.features.messages.ShowDeletedMessages;
 import io.github.fzer0x.televipx.features.other.RemovesContentSaving;
+import io.github.fzer0x.televipx.features.privacy.PerChatPrivacyDialog;
 import io.github.fzer0x.televipx.features.privacy.PerChatPrivacyManager;
 import io.github.fzer0x.televipx.logging.Logger;
 import io.github.fzer0x.televipx.utils.IdDateEstimator;
@@ -351,5 +365,185 @@ public class TeleVipCoreUnitTest {
         assertEquals(Long.valueOf(1700000000000L), restored.get("remote_updated_at"));
         assertEquals("12345, -100999", restored.get("ghostExceptions"));
         assertNull(restored.get("__local_ts_hideSeenPrivateChat"));
+    }
+
+    @Test
+    public void langAssets_allLocalesMatchEnglishKeySetAndKeysConstants() throws Exception {
+        File langDir = new File("src/main/assets/lang");
+        if (!langDir.isDirectory()) {
+            langDir = new File("app/src/main/assets/lang");
+        }
+        assertTrue("Expected lang assets dir at " + langDir.getAbsolutePath(), langDir.isDirectory());
+
+        File enFile = new File(langDir, "en.json");
+        assertTrue("Missing en.json", enFile.isFile());
+        JsonObject enObj = JsonParser.parseString(
+                new String(Files.readAllBytes(enFile.toPath()), StandardCharsets.UTF_8)
+        ).getAsJsonObject();
+        Set<String> enKeys = enObj.keySet();
+        assertFalse("en.json must not be empty", enKeys.isEmpty());
+
+        // Verify every Keys.java constant is present in en.json
+        List<String> missingInEn = new ArrayList<>();
+        for (Field f : Keys.class.getDeclaredFields()) {
+            if (Modifier.isPublic(f.getModifiers()) && Modifier.isStatic(f.getModifiers())
+                    && Modifier.isFinal(f.getModifiers()) && f.getType() == String.class) {
+                String keyVal = (String) f.get(null);
+                if (!enKeys.contains(keyVal)) {
+                    missingInEn.add(keyVal);
+                }
+            }
+        }
+        assertTrue("Keys constants missing in en.json: " + missingInEn, missingInEn.isEmpty());
+
+        // Verify every locale file has exact key parity with en.json
+        File[] langFiles = langDir.listFiles((dir, name) -> name.endsWith(".json"));
+        assertNotNull(langFiles);
+        assertTrue("Expected multiple language files", langFiles.length >= 2);
+
+        for (File langFile : langFiles) {
+            JsonObject obj = JsonParser.parseString(
+                    new String(Files.readAllBytes(langFile.toPath()), StandardCharsets.UTF_8)
+            ).getAsJsonObject();
+            Set<String> localeKeys = obj.keySet();
+
+            Set<String> missing = new HashSet<>(enKeys);
+            missing.removeAll(localeKeys);
+            assertTrue(langFile.getName() + " is missing keys: " + missing, missing.isEmpty());
+
+            Set<String> extra = new HashSet<>(localeKeys);
+            extra.removeAll(enKeys);
+            assertTrue(langFile.getName() + " has extra keys not in en.json: " + extra, extra.isEmpty());
+
+            for (Map.Entry<String, JsonElement> entry : obj.entrySet()) {
+                assertTrue(
+                        langFile.getName() + " has empty value for key " + entry.getKey(),
+                        entry.getValue().isJsonPrimitive() && !entry.getValue().getAsString().trim().isEmpty()
+                );
+            }
+        }
+    }
+
+    @Test
+    public void messageDatabase_retentionAndFormattingAndSidecarHardening() throws Exception {
+        assertEquals(90, MessageDatabase.getRetentionDays(MessageDatabase.RETENTION_90_DAYS));
+        assertEquals(30, MessageDatabase.getRetentionDays(MessageDatabase.RETENTION_30_DAYS));
+        assertEquals(365, MessageDatabase.getRetentionDays(MessageDatabase.RETENTION_365_DAYS));
+        assertEquals(90, MessageDatabase.getRetentionDays(999));
+
+        assertEquals("0 B", MessageDatabase.formatSize(0));
+        assertEquals("512 B", MessageDatabase.formatSize(512));
+        assertEquals("2.0 KB", MessageDatabase.formatSize(2048));
+        assertEquals("1.50 MB", MessageDatabase.formatSize(1536 * 1024L));
+
+        File tmpDir = Files.createTempDirectory("televipx-db-test").toFile();
+        try {
+            File baseDb = new File(tmpDir, "saveMessages.db");
+            File wal = new File(tmpDir, "saveMessages.db-wal");
+            File shm = new File(tmpDir, "saveMessages.db-shm");
+            assertTrue(baseDb.createNewFile());
+            assertTrue(wal.createNewFile());
+            assertTrue(shm.createNewFile());
+
+            MessageDatabase.hardenDatabaseFiles(baseDb.getAbsolutePath());
+            assertTrue(baseDb.canRead() && baseDb.canWrite());
+            assertTrue(wal.canRead() && wal.canWrite());
+            assertTrue(shm.canRead() && shm.canWrite());
+        } finally {
+            for (File f : tmpDir.listFiles()) {
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+            }
+            //noinspection ResultOfMethodCallIgnored
+            tmpDir.delete();
+        }
+    }
+
+    @Test
+    public void ghostSchedule_handlesSameDayOvernightAnd24HourWindows() {
+        // Same-day window: 09:00 - 17:00
+        int startDay = 9 * 60;
+        int endDay = 17 * 60;
+        assertTrue(GhostSchedule.isWithinWindow(9 * 60, startDay, endDay));
+        assertTrue(GhostSchedule.isWithinWindow(12 * 60 + 30, startDay, endDay));
+        assertFalse(GhostSchedule.isWithinWindow(17 * 60, startDay, endDay));
+        assertFalse(GhostSchedule.isWithinWindow(8 * 60 + 59, startDay, endDay));
+
+        // Overnight window: 22:00 - 07:00
+        int startNight = 22 * 60;
+        int endNight = 7 * 60;
+        assertTrue(GhostSchedule.isWithinWindow(22 * 60, startNight, endNight));
+        assertTrue(GhostSchedule.isWithinWindow(23 * 60 + 59, startNight, endNight));
+        assertTrue(GhostSchedule.isWithinWindow(0, startNight, endNight));
+        assertTrue(GhostSchedule.isWithinWindow(6 * 60 + 59, startNight, endNight));
+        assertFalse(GhostSchedule.isWithinWindow(7 * 60, startNight, endNight));
+        assertFalse(GhostSchedule.isWithinWindow(15 * 60, startNight, endNight));
+
+        // 24h window when start == end
+        assertTrue(GhostSchedule.isWithinWindow(12 * 60, 10 * 60, 10 * 60));
+
+        assertEquals("22:00 – 07:00", GhostSchedule.formatRange(startNight, endNight));
+    }
+
+    @Test
+    public void perChatPrivacyManager_parsesKeysAndFormatsSummary() {
+        long[] parsed = PerChatPrivacyManager.parseKey("12345:-100987654");
+        assertNotNull(parsed);
+        assertEquals(12345L, parsed[0]);
+        assertEquals(-100987654L, parsed[1]);
+        assertNull(PerChatPrivacyManager.parseKey("invalid"));
+        assertNull(PerChatPrivacyManager.parseKey("123:"));
+
+        PerChatPrivacyManager.ChatPrivacyProfile profile = new PerChatPrivacyManager.ChatPrivacyProfile(
+                PerChatPrivacyManager.Policy.FORCE_ON,
+                PerChatPrivacyManager.Policy.FORCE_OFF,
+                true
+        );
+        String summary = PerChatPrivacyDialog.formatProfileSummary(profile);
+        assertTrue(summary.contains("Ghost: ON"));
+        assertTrue(summary.contains("Anti-Delete: OFF"));
+        assertTrue(summary.contains("Auto-Save TTL"));
+    }
+
+    @Test
+    public void configPresets_producesDistinctProfiles() {
+        Map<String, Boolean> stealth = ConfigPresets.getPresetValues(ConfigPresets.Preset.STEALTH_MAX);
+        Map<String, Boolean> balanced = ConfigPresets.getPresetValues(ConfigPresets.Preset.BALANCED);
+        Map<String, Boolean> minimal = ConfigPresets.getPresetValues(ConfigPresets.Preset.MINIMAL);
+
+        assertEquals(Boolean.TRUE, stealth.get(Keys.HideOnline));
+        assertEquals(Boolean.TRUE, stealth.get(Keys.HideSeenChannel));
+        assertEquals(Boolean.FALSE, balanced.get(Keys.HideOnline));
+        assertEquals(Boolean.TRUE, balanced.get(Keys.MarkReadAfterSend));
+        assertEquals(Boolean.FALSE, minimal.get(Keys.HideSeenPrivateChat));
+        assertEquals(Boolean.TRUE, minimal.get(Keys.ShowDeletedMessages));
+    }
+
+    @Test
+    public void keywordFilter_matchesPlainAndRegexAndIgnoresInvalidRegex() {
+        List<KeywordFilter.Rule> rules = KeywordFilter.compileRules("crypto, /free\\s+ton/i, /[invalid/, giveaway");
+        assertEquals(3, rules.size());
+        assertTrue(KeywordFilter.matchesText("Join our CRYPTO pump!", rules));
+        assertTrue(KeywordFilter.matchesText("Claim FREE   TON now", rules));
+        assertTrue(KeywordFilter.matchesText("Huge giveaway link", rules));
+        assertFalse(KeywordFilter.matchesText("Normal group chat message", rules));
+    }
+
+    @Test
+    public void showDeletedMessages_recordsAndFormatsDeletionTimestamps() {
+        ShowDeletedMessages.recordDeletedTimestamp(555L, 42);
+        long ts = ShowDeletedMessages.getDeletedTimestamp(-555L, 42);
+        assertTrue(ts > 0L);
+        String formatted = ShowDeletedMessages.formatDeletedTime(ts);
+        assertNotNull(formatted);
+        assertTrue(formatted.matches("\\d{2}:\\d{2}"));
+    }
+
+    @Test
+    public void diagnosticsBuilder_formatsTrafficLightHealthBadges() {
+        assertTrue(io.github.fzer0x.televipx.logging.DiagnosticsBuilder.formatHealthBadge(3, 0, true).startsWith("🟢"));
+        assertTrue(io.github.fzer0x.televipx.logging.DiagnosticsBuilder.formatHealthBadge(2, 1, true).startsWith("🟡"));
+        assertTrue(io.github.fzer0x.televipx.logging.DiagnosticsBuilder.formatHealthBadge(0, 2, true).startsWith("🔴"));
+        assertTrue(io.github.fzer0x.televipx.logging.DiagnosticsBuilder.formatHealthBadge(0, 0, false).startsWith("⚪"));
     }
 }

@@ -58,6 +58,40 @@ public class SaveEditsHistory implements FeatureModule {
 
     public static volatile boolean isEnable = false;
 
+    public static void pruneEditHistory() {
+        MessageDatabase db = messageDatabase;
+        if (db != null) {
+            db.pruneNow();
+        }
+    }
+
+    public static void clearEditHistory(Runnable onComplete) {
+        MessageDatabase db = messageDatabase;
+        if (db != null) {
+            db.clearHistory(onComplete);
+            return;
+        }
+        MessageStorage.getStorage().post(() -> {
+            try {
+                String basePath = MessageDatabase.getDataBasePath();
+                String[] suffixes = new String[]{"", "-wal", "-shm", "-journal"};
+                for (String s : suffixes) {
+                    java.io.File f = new java.io.File(basePath + s);
+                    if (f.exists()) {
+                        //noinspection ResultOfMethodCallIgnored
+                        f.delete();
+                    }
+                }
+            } catch (Throwable t) {
+                Logger.e(t);
+            } finally {
+                if (onComplete != null) {
+                    onComplete.run();
+                }
+            }
+        });
+    }
+
     public static void syncState() {
         INSTANCE.syncState(ConfigManager.saveEditsHistory != null && ConfigManager.saveEditsHistory.isEnable());
     }

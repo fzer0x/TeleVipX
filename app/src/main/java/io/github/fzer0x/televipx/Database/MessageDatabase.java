@@ -6,6 +6,8 @@ import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
 
+import io.github.fzer0x.televipx.Configs.ConfigPreferences;
+import io.github.fzer0x.televipx.language.Keys;
 import io.github.fzer0x.televipx.logging.Logger;
 import io.github.fzer0x.televipx.messages.MessageStorage;
 
@@ -13,6 +15,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -32,9 +35,13 @@ public class MessageDatabase extends SQLiteOpenHelper {
     }
 
     private static final int DB_VERSION = 3;
-    private static final long MAX_RETENTION_MS = 90L * 24L * 60L * 60L * 1000L; // 90 days
+    public static final int RETENTION_90_DAYS = 0; // default
+    public static final int RETENTION_30_DAYS = 1;
+    public static final int RETENTION_365_DAYS = 2;
+    private static final long DAY_MS = 24L * 60L * 60L * 1000L;
     private static final int MAX_ROWS = 10_000;
     private static final int PRUNE_INTERVAL_WRITES = 50;
+    private static final String[] DB_SIDECAR_SUFFIXES = new String[]{"", "-wal", "-shm", "-journal"};
 
     private static final String TABLE_MESSAGES = "messages";
     private static final String COLUMN_ACCOUNT_ID = "account_id";
@@ -81,20 +88,62 @@ public class MessageDatabase extends SQLiteOpenHelper {
         return new File(MessageStorage.getStorageFile(), "saveMessages.db").getAbsolutePath();
     }
 
-    private static void hardenDatabaseFile() {
+    public static int getRetentionDays(int mode) {
+        if (mode == RETENTION_30_DAYS) return 30;
+        if (mode == RETENTION_365_DAYS) return 365;
+        return 90;
+    }
+
+    public static long getRetentionMs(int mode) {
+        return getRetentionDays(mode) * DAY_MS;
+    }
+
+    public static long getDatabaseSizeBytes() {
+        long total = 0L;
         try {
-            File dbFile = new File(getDataBasePath());
-            if (dbFile.exists()) {
-                //noinspection ResultOfMethodCallIgnored
-                dbFile.setReadable(false, false);
-                //noinspection ResultOfMethodCallIgnored
-                dbFile.setWritable(false, false);
-                //noinspection ResultOfMethodCallIgnored
-                dbFile.setReadable(true, true);
-                //noinspection ResultOfMethodCallIgnored
-                dbFile.setWritable(true, true);
+            String basePath = getDataBasePath();
+            for (String suffix : DB_SIDECAR_SUFFIXES) {
+                File f = new File(basePath + suffix);
+                if (f.exists() && f.isFile()) {
+                    total += f.length();
+                }
             }
         } catch (Throwable ignored) {}
+        return total;
+    }
+
+    public static String formatSize(long bytes) {
+        if (bytes < 1024L) return bytes + " B";
+        double kb = bytes / 1024.0;
+        if (kb < 1024.0) return String.format(Locale.US, "%.1f KB", kb);
+        double mb = kb / 1024.0;
+        return String.format(Locale.US, "%.2f MB", mb);
+    }
+
+    public static void hardenDatabaseFiles(String basePath) {
+        if (basePath == null || basePath.isEmpty()) return;
+        for (String suffix : DB_SIDECAR_SUFFIXES) {
+            hardenSingleFile(new File(basePath + suffix));
+        }
+    }
+
+    private static void hardenSingleFile(File file) {
+        try {
+            if (file != null && file.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                file.setReadable(false, false);
+                //noinspection ResultOfMethodCallIgnored
+                file.setWritable(false, false);
+                //noinspection ResultOfMethodCallIgnored
+                file.setReadable(true, true);
+                //noinspection ResultOfMethodCallIgnored
+                file.setWritable(true, true);
+            }
+        } catch (Throwable ignored) {}
+    }
+
+    private static void hardenDatabaseFile() {
+        hardenDatabaseFiles(getDataBasePath());
     }
 
     @Override
@@ -102,6 +151,7 @@ public class MessageDatabase extends SQLiteOpenHelper {
         super.onConfigure(db);
         try {
             db.enableWriteAheadLogging();
+            hardenDatabaseFile();
         } catch (Throwable t) {
             Logger.e(t);
         }
@@ -262,9 +312,22 @@ public class MessageDatabase extends SQLiteOpenHelper {
         }
     }
 
+    public void pruneNow() {
+        MessageStorage.getStorage().post(() -> {
+            try {
+                SQLiteDatabase db = getWritableDatabase();
+                pruneOldEntries(db);
+                hardenDatabaseFile();
+            } catch (Throwable t) {
+                Logger.e(t);
+            }
+        });
+    }
+
     private void pruneOldEntries(SQLiteDatabase db) {
         try {
-            long cutoff = System.currentTimeMillis() - MAX_RETENTION_MS;
+            int mode = ConfigPreferences.getInt(Keys.EditsHistoryRetention);
+            long cutoff = System.currentTimeMillis() - getRetentionMs(mode);
             db.delete(TABLE_MESSAGES, COLUMN_MESSAGE_DATE + " < ?", new String[]{String.valueOf(cutoff)});
 
             try (Cursor countCursor = db.rawQuery("SELECT COUNT(*) FROM " + TABLE_MESSAGES, null)) {
@@ -278,19 +341,33 @@ public class MessageDatabase extends SQLiteOpenHelper {
                     }
                 }
             }
+            hardenDatabaseFile();
         } catch (Throwable t) {
             Logger.e(t);
         }
     }
 
     public void clearHistory() {
+        clearHistory(null);
+    }
+
+    public void clearHistory(Runnable onComplete) {
         editedIndex.clear();
         MessageStorage.getStorage().post(() -> {
             try {
                 SQLiteDatabase db = getWritableDatabase();
                 db.delete(TABLE_MESSAGES, null, null);
+                try {
+                    db.execSQL("PRAGMA wal_checkpoint(TRUNCATE);");
+                    db.execSQL("VACUUM;");
+                } catch (Throwable ignored) {}
+                hardenDatabaseFile();
             } catch (Throwable t) {
                 Logger.e(t);
+            } finally {
+                if (onComplete != null) {
+                    onComplete.run();
+                }
             }
         });
     }

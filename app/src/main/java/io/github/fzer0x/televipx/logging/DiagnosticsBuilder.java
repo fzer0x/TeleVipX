@@ -10,11 +10,13 @@ import io.github.fzer0x.televipx.Configs.ConfigPreferences;
 import io.github.fzer0x.televipx.features.connections.DownloadSpeed;
 import io.github.fzer0x.televipx.features.ghostMode.GhostMode;
 import io.github.fzer0x.televipx.features.ghostMode.GhostModeExceptions;
+import io.github.fzer0x.televipx.features.ghostMode.GhostSchedule;
 import io.github.fzer0x.televipx.features.ghostMode.HidePhone;
 import io.github.fzer0x.televipx.features.media.EnableSavingStories;
 import io.github.fzer0x.televipx.features.media.PreventMedia;
 import io.github.fzer0x.televipx.features.media.SecretMediaSave;
 import io.github.fzer0x.televipx.features.media.VoiceToMusicHook;
+import io.github.fzer0x.televipx.features.messages.KeywordFilter;
 import io.github.fzer0x.televipx.features.messages.MessageTimeModifier;
 import io.github.fzer0x.televipx.features.messages.SaveEditsHistory;
 import io.github.fzer0x.televipx.features.messages.ShowDeletedMessages;
@@ -22,6 +24,7 @@ import io.github.fzer0x.televipx.features.other.FixTLError;
 import io.github.fzer0x.televipx.features.other.HideUpdateApp;
 import io.github.fzer0x.televipx.features.other.RemovesContentSaving;
 import io.github.fzer0x.televipx.features.other.TelePremium;
+import io.github.fzer0x.televipx.features.otherFeatures.ConfirmActions;
 import io.github.fzer0x.televipx.features.stories.DisableStories;
 import io.github.fzer0x.televipx.features.ui.DisableChannelSwipeBack;
 import io.github.fzer0x.televipx.features.ui.DisableNumberRounding;
@@ -64,7 +67,13 @@ public class DiagnosticsBuilder {
                 .append(")\n");
         sb.append("Per-Chat Privacy Profiles: ")
                 .append(io.github.fzer0x.televipx.features.privacy.PerChatPrivacyManager.getCustomProfileCount())
-                .append(" chats\n\n");
+                .append(" chats\n");
+        sb.append("Ghost Schedule: ")
+                .append(GhostSchedule.isEnabled()
+                        ? (GhostSchedule.isScheduleActiveNow() ? "ACTIVE (" : "ARMED (") + GhostSchedule.formatCurrentRange() + ")"
+                        : "OFF")
+                .append("\n");
+        sb.append("Keyword Filter Rules: ").append(KeywordFilter.getRuleCount()).append("\n\n");
 
         sb.append("=== LibXposed API 102 ===\n");
         sb.append("Framework: ").append(XposedRuntime.getFrameworkName())
@@ -106,6 +115,7 @@ public class DiagnosticsBuilder {
         appendStatus(sb, "Disable Number Rounding", DisableNumberRounding.isEnable, "DisableNumberRounding");
         appendStatus(sb, "Hide Update App", HideUpdateApp.isEnable, "HideUpdateApp");
         appendStatus(sb, "Fix TL Error", FixTLError.isEnable, "FixTLError");
+        appendStatus(sb, "Confirm Calls", ConfirmActions.isEnable, "ConfirmActions");
 
         if (ConfigManager.blockSponsoredMessages != null) {
             sb.append("Sponsored Blocker Enabled: ")
@@ -125,26 +135,47 @@ public class DiagnosticsBuilder {
         return sb.toString();
     }
 
+    /**
+     * Generates a ready-to-paste, PII-sanitized Markdown bug report for GitHub Issues.
+     */
+    public static String buildGitHubIssueMarkdown(Context context) {
+        String report = buildReport(context);
+        return "### TeleVip X Bug Report\n\n"
+                + "**Describe the issue:**\n"
+                + "<!-- Please describe what happened and how to reproduce it -->\n\n"
+                + "<details>\n"
+                + "<summary>Diagnostics &amp; Hook Health (PII-Sanitized)</summary>\n\n"
+                + "```text\n"
+                + report
+                + "```\n"
+                + "</details>\n";
+    }
+
+    public static String formatHealthBadge(int succeeded, int failed, boolean initialized) {
+        if (succeeded == 0 && failed == 0) {
+            return initialized ? "🟢 [ACTIVE]" : "⚪ [IDLE]";
+        }
+        int total = succeeded + failed;
+        if (succeeded > 0 && failed == 0) {
+            return "🟢 [ACTIVE | " + succeeded + "/" + total + " hooks]";
+        }
+        if (succeeded > 0) {
+            return "🟡 [PARTIAL | " + succeeded + "/" + total + " hooks]";
+        }
+        return "🔴 [FAILED | 0/" + total + " hooks]";
+    }
+
     private static void appendStatus(StringBuilder sb, String name, boolean initialized, String ownerKey) {
         XposedRuntime.FeatureHookStats stats = XposedRuntime.getFeatureHookStats(ownerKey);
         if (stats == null) {
-            sb.append(initialized ? "● " : "○ ")
-                    .append(name)
-                    .append(initialized ? " [ACTIVE]\n" : " [IDLE]\n");
+            sb.append(formatHealthBadge(0, 0, initialized)).append(" ").append(name).append("\n");
             return;
         }
-        int ok = stats.getSucceeded();
-        int total = stats.getTotal();
-        if (ok > 0 && stats.getFailed() == 0) {
-            sb.append("● ").append(name).append(" [ACTIVE | ").append(ok).append("/").append(total).append(" hooks]\n");
-        } else if (ok > 0) {
-            sb.append("◐ ").append(name).append(" [PARTIAL | ").append(ok).append("/").append(total).append(" hooks");
-            if (stats.getLastError() != null) sb.append(": ").append(stats.getLastError());
-            sb.append("]\n");
-        } else {
-            sb.append("✗ ").append(name).append(" [FAILED | 0/").append(total).append(" hooks");
-            if (stats.getLastError() != null) sb.append(": ").append(stats.getLastError());
-            sb.append("]\n");
+        sb.append(formatHealthBadge(stats.getSucceeded(), stats.getFailed(), initialized))
+                .append(" ").append(name);
+        if (stats.getFailed() > 0 && stats.getLastError() != null) {
+            sb.append(" — ").append(stats.getLastError());
         }
+        sb.append("\n");
     }
 }

@@ -31,6 +31,7 @@ public class GhostMode implements FeatureModule {
 
     public static boolean shouldBeActive() {
         return ConfigManager.isGhostMode()
+                || GhostSchedule.isEnabled()
                 || PerChatPrivacyManager.hasAnyForcedGhost()
                 || (ConfigManager.blockSponsoredMessages != null && ConfigManager.blockSponsoredMessages.isEnable())
                 || RemovesContentSaving.shouldStripSecureFlag();
@@ -96,7 +97,8 @@ public class GhostMode implements FeatureModule {
                                     return;
                                 }
 
-                                if (ConfigManager.isGhostMode() || PerChatPrivacyManager.hasAnyForcedGhost()) {
+                                boolean scheduledGhost = GhostSchedule.isScheduleActiveNow();
+                                if (ConfigManager.isGhostMode() || scheduledGhost || PerChatPrivacyManager.hasAnyForcedGhost()) {
                                     long reqDialogId = GhostModeExceptions.extractDialogIdFromRequest(object);
                                     boolean forcedForChat = reqDialogId != 0L
                                             && PerChatPrivacyManager.getProfile(
@@ -106,27 +108,38 @@ public class GhostMode implements FeatureModule {
                                     if (ClientManager.is(ClientManager.Client.Nagram)) {
                                         HideSeen.saveReadHistory(object);
                                     }
-                                    if (ConfigManager.hideOnline.isEnable()) {
+                                    if (ConfigManager.hideOnline.isEnable() || scheduledGhost) {
                                         if (isOnlineRequest(object))
                                             ReflectHelper.setBooleanField(object, Obfuscate.getFieldName("TL_account$updateStatus", "offline"), true);
                                     }
 
-                                    if ((ConfigManager.hideSeen.isEnable() || forcedForChat)
-                                            && HideSeen.isReadMessageRequest(object)
+                                    boolean hideVoiceRead = ConfigManager.hideReadMessageContents != null
+                                            && ConfigManager.hideReadMessageContents.isEnable();
+                                    if ((hideVoiceRead || forcedForChat || scheduledGhost)
+                                            && HideSeen.isReadMessageContentsRequest(object)
                                             && !GhostModeExceptions.isExemptRequest(object)) {
                                         HideSeen.sendFakeReadResponse(param.args[1]);
                                         param.setResult(null);
                                         return;
                                     }
 
-                                    if ((ConfigManager.hideTyping.isEnable() || forcedForChat)
+                                    if ((ConfigManager.hideSeen.isEnable() || forcedForChat || scheduledGhost)
+                                            && HideSeen.isReadMessageRequest(object, forcedForChat || scheduledGhost)
+                                            && !GhostModeExceptions.isExemptRequest(object)) {
+                                        HideSeen.sendFakeReadResponse(param.args[1]);
+                                        param.setResult(null);
+                                        return;
+                                    }
+
+                                    if ((ConfigManager.hideTyping.isEnable() || forcedForChat || scheduledGhost)
                                             && HideTyping.isTypingRequest(object)
                                             && !GhostModeExceptions.isExemptRequest(object)) {
                                         param.setResult(null);
                                         return;
                                     }
 
-                                    if (ConfigManager.hideStoryView.isEnable() && HideStoryRead.isReadStoriesRequest(object)) {
+                                    if ((ConfigManager.hideStoryView.isEnable() || scheduledGhost)
+                                            && HideStoryRead.isReadStoriesRequest(object)) {
                                         param.setResult(null);
                                         return;
                                     }

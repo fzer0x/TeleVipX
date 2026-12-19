@@ -126,6 +126,33 @@ public final class PerChatPrivacyManager {
         return getCache().size();
     }
 
+    public static Map<String, ChatPrivacyProfile> getAllProfiles() {
+        return new HashMap<>(getCache());
+    }
+
+    public static void clearAllProfiles() {
+        ConcurrentHashMap<String, ChatPrivacyProfile> map = getCache();
+        map.clear();
+        persist(map);
+    }
+
+    /**
+     * Parses a stored profile key {@code "<accountId>:<dialogId>"} into {@code [accountId, dialogId]},
+     * or returns {@code null} if malformed.
+     */
+    public static long[] parseKey(String key) {
+        if (key == null) return null;
+        int idx = key.indexOf(':');
+        if (idx <= 0 || idx >= key.length() - 1) return null;
+        try {
+            long accountId = Long.parseLong(key.substring(0, idx));
+            long dialogId = Long.parseLong(key.substring(idx + 1));
+            return new long[]{accountId, dialogId};
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
     public static boolean hasAnyForcedGhost() {
         for (ChatPrivacyProfile p : getCache().values()) {
             if (p.ghostPolicy == Policy.FORCE_ON) return true;

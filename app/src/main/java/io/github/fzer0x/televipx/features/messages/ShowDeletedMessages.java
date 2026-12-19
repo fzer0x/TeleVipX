@@ -37,7 +37,9 @@ public class ShowDeletedMessages implements FeatureModule {
     public static final int FLAG_DELETED = 1 << 31;
 
     private static final long SELF_DELETE_TTL_MS = 10_000L;
+    private static final int MAX_DELETED_TIMESTAMPS = 2_000;
     private static final ConcurrentHashMap<MessageKey, Long> selfDeletedMsgKeys = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<MessageKey, Long> deletedTimestamps = new ConcurrentHashMap<>();
 
     public static final class MessageKey {
         public final long channelScope;
@@ -138,6 +140,29 @@ public class ShowDeletedMessages implements FeatureModule {
         return false;
     }
 
+    public static void recordDeletedTimestamp(long channelScope, int msgId) {
+        if (msgId <= 0) return;
+        if (deletedTimestamps.size() >= MAX_DELETED_TIMESTAMPS) {
+            deletedTimestamps.clear();
+        }
+        deletedTimestamps.put(new MessageKey(channelScope, msgId), System.currentTimeMillis());
+    }
+
+    public static long getDeletedTimestamp(long dialogId, int msgId) {
+        if (msgId <= 0) return 0L;
+        if (dialogId < 0L) {
+            Long ts = deletedTimestamps.get(new MessageKey(-dialogId, msgId));
+            if (ts != null) return ts;
+        }
+        Long ts = deletedTimestamps.get(new MessageKey(0L, msgId));
+        return ts != null ? ts : 0L;
+    }
+
+    public static String formatDeletedTime(long timestampMs) {
+        if (timestampMs <= 0L) return null;
+        return new java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(new java.util.Date(timestampMs));
+    }
+
     public static void clearSelfDeletedIds() {
         selfDeletedMsgKeys.clear();
     }
@@ -160,10 +185,14 @@ public class ShowDeletedMessages implements FeatureModule {
 
         if (updateDeleteChannelMessages) {
             TLRPC.TL_updateDeleteChannelMessages channelMessages = new TLRPC.TL_updateDeleteChannelMessages(item);
+            long chId = channelMessages.getChannelID();
+            for (int delId : channelMessages.getMessages()) {
+                recordDeletedTimestamp(chId, delId);
+            }
 
             LongSparseArray dialogMessage = messagesController.getDialogMessage();
 
-            ArrayList<Object> dialogMessages = dialogMessage.get(-channelMessages.getChannelID());
+            ArrayList<Object> dialogMessages = dialogMessage.get(-chId);
             if (dialogMessages != null) {
                 for (final Object msgObj : dialogMessages) {
                     TLRPC.Message owner = new MessageObject(msgObj).getMessageOwner();
@@ -173,13 +202,14 @@ public class ShowDeletedMessages implements FeatureModule {
                 }
             }
 
-            markMessagesDeletedForController(messagesController.getMessagesStorage(), -channelMessages.getChannelID(), channelMessages.getMessages());
+            markMessagesDeletedForController(messagesController.getMessagesStorage(), -chId, channelMessages.getMessages());
         }
 
         if (updateDeleteMessages) {
             ArrayList<Integer> messages = new TLRPC.TL_updateDeleteMessages(item).getMessages();
             SparseArray<Object> dialogMessages = messagesController.getDialogMessagesByIds();
             for (int id : messages) {
+                recordDeletedTimestamp(0L, id);
                 Object msgObj = dialogMessages.get(id);
                 if (msgObj == null) {
                     continue;

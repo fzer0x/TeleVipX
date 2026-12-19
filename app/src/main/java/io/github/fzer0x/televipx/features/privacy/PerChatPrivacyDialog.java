@@ -22,6 +22,8 @@ import io.github.fzer0x.televipx.Drawable.GhostDrawable;
 import io.github.fzer0x.televipx.application.AndroidUtilities;
 import io.github.fzer0x.televipx.features.ghostMode.GhostMode;
 import io.github.fzer0x.televipx.features.ghostMode.GhostModeExceptions;
+import io.github.fzer0x.televipx.features.ghostMode.GhostSchedule;
+import io.github.fzer0x.televipx.features.ghostMode.HideSeen;
 import io.github.fzer0x.televipx.features.messages.ShowDeletedMessages;
 import io.github.fzer0x.televipx.language.Keys;
 import io.github.fzer0x.televipx.language.Translator;
@@ -29,8 +31,13 @@ import io.github.fzer0x.televipx.logging.Logger;
 import io.github.fzer0x.televipx.ui.ThemeColors;
 import io.github.fzer0x.televipx.utils.Utils;
 import io.github.fzer0x.televipx.virtuals.ActionBar.AlertDialog;
+import io.github.fzer0x.televipx.virtuals.messenger.MessagesController;
 import io.github.fzer0x.televipx.virtuals.ui.ChatActivity;
 import io.github.fzer0x.televipx.virtuals.ui.SecretMediaViewer;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Telegram-native dialog and ChatActionBar Ghost indicator for Per-Chat Privacy Profiles.
@@ -38,6 +45,7 @@ import io.github.fzer0x.televipx.virtuals.ui.SecretMediaViewer;
 public final class PerChatPrivacyDialog {
 
     public static final int MENU_ID_CHAT_PRIVACY = 8353849;
+    public static final int MENU_ID_MARK_READ_NOW = 8353850;
     private static final String TAG_GHOST_BADGE = "televip_ghost_badge";
 
     private PerChatPrivacyDialog() {}
@@ -151,7 +159,7 @@ public final class PerChatPrivacyDialog {
             if (actionBar == null || dialogId == 0L) return;
 
             long accountId = PerChatPrivacyManager.getCurrentAccountIdSafe();
-            boolean globalGhost = ConfigManager.isGhostMode();
+            boolean globalGhost = ConfigManager.isGhostMode() || GhostSchedule.isScheduleActiveNow();
             boolean globalExempt = GhostModeExceptions.isExemptDialogId(dialogId);
             boolean ghostEffective = PerChatPrivacyManager.isGhostEffective(accountId, dialogId, globalGhost, globalExempt);
 
@@ -179,11 +187,137 @@ public final class PerChatPrivacyDialog {
                                 () -> updateChatToolbarBadge(chatActivity));
                     }
                 });
+                badge.setOnLongClickListener(v -> {
+                    Context ctx = Utils.getCurrentActivity();
+                    long did = chatActivity.getDialogId();
+                    HideSeen.markDialogReadNow(
+                            did,
+                            () -> {
+                                if (ctx != null) {
+                                    Toast.makeText(ctx, Translator.get(Keys.MarkedAsRead), Toast.LENGTH_SHORT).show();
+                                }
+                            },
+                            () -> {
+                                if (ctx != null) {
+                                    Toast.makeText(ctx, Translator.get(Keys.MarkReadFailed), Toast.LENGTH_SHORT).show();
+                                }
+                            }
+                    );
+                    return true;
+                });
                 actionBar.addView(badge, lp);
             }
 
             badge.setVisibility(ghostEffective ? View.VISIBLE : View.GONE);
         } catch (Throwable ignored) {}
+    }
+
+    /**
+     * Central manager dialog listing all customized Per-Chat Privacy Profiles across chats.
+     * Users can tap any entry to edit/reset it, or clear all profiles at once.
+     */
+    public static void showProfilesManager(Context context, Runnable onChanged) {
+        if (context == null) return;
+        try {
+            Map<String, PerChatPrivacyManager.ChatPrivacyProfile> all = PerChatPrivacyManager.getAllProfiles();
+            AlertDialog dialog = new AlertDialog(context);
+            dialog.setTitle(Translator.get(Keys.PerChatProfiles));
+
+            LinearLayout root = new LinearLayout(context);
+            root.setOrientation(LinearLayout.VERTICAL);
+            int padH = AndroidUtilities.dp(20);
+            int padV = AndroidUtilities.dp(12);
+            root.setPadding(padH, padV, padH, padV);
+
+            if (all.isEmpty()) {
+                TextView empty = new TextView(context);
+                empty.setText(Translator.get(Keys.PerChatProfilesEmpty));
+                empty.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+                empty.setTextColor(ThemeColors.getTextGrayColor());
+                root.addView(empty);
+            } else {
+                MessagesController mc = null;
+                try {
+                    mc = MessagesController.getMessagesController();
+                } catch (Throwable ignored) {}
+
+                List<Map.Entry<String, PerChatPrivacyManager.ChatPrivacyProfile>> entries = new ArrayList<>(all.entrySet());
+                for (Map.Entry<String, PerChatPrivacyManager.ChatPrivacyProfile> entry : entries) {
+                    long[] parsed = PerChatPrivacyManager.parseKey(entry.getKey());
+                    if (parsed == null) continue;
+                    final long accId = parsed[0];
+                    final long dlgId = parsed[1];
+                    PerChatPrivacyManager.ChatPrivacyProfile profile = entry.getValue();
+
+                    String resolvedName = mc != null ? mc.getDialogDisplayName(dlgId) : null;
+                    String titleStr = (resolvedName != null && !resolvedName.isEmpty())
+                            ? resolvedName + " (" + dlgId + ")"
+                            : "Dialog " + dlgId;
+
+                    LinearLayout row = new LinearLayout(context);
+                    row.setOrientation(LinearLayout.VERTICAL);
+                    int rPad = AndroidUtilities.dp(10);
+                    row.setPadding(0, rPad, 0, rPad);
+
+                    TextView titleView = new TextView(context);
+                    titleView.setText(titleStr);
+                    titleView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 15);
+                    titleView.setTypeface(Typeface.DEFAULT_BOLD);
+                    titleView.setTextColor(ThemeColors.getTextColor());
+                    row.addView(titleView);
+
+                    TextView summaryView = new TextView(context);
+                    summaryView.setText(formatProfileSummary(profile));
+                    summaryView.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12);
+                    summaryView.setTextColor(ThemeColors.getTextGrayColor());
+                    row.addView(summaryView);
+
+                    row.setOnClickListener(v -> show(context, accId, dlgId, () -> {
+                        if (onChanged != null) onChanged.run();
+                    }));
+
+                    root.addView(row);
+
+                    View divider = new View(context);
+                    divider.setBackgroundColor(0x22888888);
+                    root.addView(divider, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1));
+                }
+
+                dialog.setNeutralButton(Translator.get(Keys.ResetAll), AlertDialog.click(() -> {
+                    PerChatPrivacyManager.clearAllProfiles();
+                    syncAffectedFeatures();
+                    if (onChanged != null) onChanged.run();
+                    Toast.makeText(context, Translator.get(Keys.PerChatProfilesCleared), Toast.LENGTH_SHORT).show();
+                }));
+            }
+
+            ScrollView scroll = new ScrollView(context);
+            scroll.addView(root);
+            dialog.setView(scroll);
+            dialog.setPositiveButton(Translator.get(Keys.Done), null);
+            dialog.show();
+        } catch (Throwable t) {
+            Logger.e(t);
+        }
+    }
+
+    public static String formatProfileSummary(PerChatPrivacyManager.ChatPrivacyProfile profile) {
+        if (profile == null) return "";
+        List<String> parts = new ArrayList<>();
+        if (profile.ghostPolicy == PerChatPrivacyManager.Policy.FORCE_ON) {
+            parts.add("Ghost: ON");
+        } else if (profile.ghostPolicy == PerChatPrivacyManager.Policy.FORCE_OFF) {
+            parts.add("Ghost: OFF");
+        }
+        if (profile.antiDeletePolicy == PerChatPrivacyManager.Policy.FORCE_ON) {
+            parts.add("Anti-Delete: ON");
+        } else if (profile.antiDeletePolicy == PerChatPrivacyManager.Policy.FORCE_OFF) {
+            parts.add("Anti-Delete: OFF");
+        }
+        if (profile.autoSaveSecretMedia) {
+            parts.add("Auto-Save TTL");
+        }
+        return parts.isEmpty() ? "Default" : String.join(" · ", parts);
     }
 
     private static void syncAffectedFeatures() {

@@ -16,6 +16,7 @@ import io.github.fzer0x.televipx.Class.ClassLoad;
 import io.github.fzer0x.televipx.Class.ClassNames;
 import io.github.fzer0x.televipx.Clients.ClientManager;
 import io.github.fzer0x.televipx.base.BaseMethodHook;
+import io.github.fzer0x.televipx.features.ghostMode.HideSeen;
 import io.github.fzer0x.televipx.features.privacy.PerChatPrivacyDialog;
 import io.github.fzer0x.televipx.features.privacy.PerChatPrivacyManager;
 import io.github.fzer0x.televipx.hooks.HMethod;
@@ -90,6 +91,27 @@ public class ChatHook {
                                 }
                                 if (!attachedDirect) {
                                     headerItem.lazilyAddSubItem(PerChatPrivacyDialog.MENU_ID_CHAT_PRIVACY, privacyIcon, "Chat Privacy");
+                                }
+
+                                int readIcon = io.github.fzer0x.televipx.virtuals.SettingsIconResolver.getDrawableId("msg_markread");
+                                if (readIcon == 0) {
+                                    readIcon = io.github.fzer0x.televipx.virtuals.SettingsIconResolver.getDrawableId("msg_seen");
+                                }
+                                boolean attachedReadDirect = false;
+                                try {
+                                    Object readSub = headerItem.addSubItem(PerChatPrivacyDialog.MENU_ID_MARK_READ_NOW, readIcon, Translator.get(Keys.MarkReadNow));
+                                    if (readSub instanceof View) {
+                                        ((View) readSub).setOnClickListener(v -> {
+                                            headerItem.closeSubMenuSafe();
+                                            markChatReadNow(chatActivity);
+                                        });
+                                        attachedReadDirect = true;
+                                    }
+                                } catch (Throwable t) {
+                                    Logger.w("ChatHook: markRead addSubItem fallback (" + t.getClass().getSimpleName() + ")");
+                                }
+                                if (!attachedReadDirect) {
+                                    headerItem.lazilyAddSubItem(PerChatPrivacyDialog.MENU_ID_MARK_READ_NOW, readIcon, Translator.get(Keys.MarkReadNow));
                                 }
 
                             }
@@ -223,7 +245,9 @@ public class ChatHook {
 
     private static void handleMenuClick(Object listenerObj, int id) {
         try {
-            if (id != 8353847 && id != 8353848 && id != PerChatPrivacyDialog.MENU_ID_CHAT_PRIVACY) {
+            if (id != 8353847 && id != 8353848
+                    && id != PerChatPrivacyDialog.MENU_ID_CHAT_PRIVACY
+                    && id != PerChatPrivacyDialog.MENU_ID_MARK_READ_NOW) {
                 return;
             }
 
@@ -238,6 +262,8 @@ public class ChatHook {
                 chat.scrollToMessageId(1, 0, true, 0, true, 0);
             } else if (id == PerChatPrivacyDialog.MENU_ID_CHAT_PRIVACY) {
                 openChatPrivacy(chat);
+            } else if (id == PerChatPrivacyDialog.MENU_ID_MARK_READ_NOW) {
+                markChatReadNow(chat);
             } else if (id == 8353848) {
 
                 AlertDialog dialog = new AlertDialog(Utils.getCurrentActivity());
@@ -278,6 +304,32 @@ public class ChatHook {
 
                 dialog.show();
             }
+        } catch (Throwable t) {
+            Logger.e(t);
+        }
+    }
+
+    private static void markChatReadNow(ChatActivity chat) {
+        try {
+            long dialogId = chat.getDialogId();
+            Context ctx = Utils.getCurrentActivity();
+            if (dialogId == 0L) {
+                Logger.w("ChatHook: could not resolve dialogId for Mark Read Now");
+                return;
+            }
+            HideSeen.markDialogReadNow(
+                    dialogId,
+                    () -> {
+                        if (ctx != null) {
+                            android.widget.Toast.makeText(ctx, Translator.get(Keys.MarkedAsRead), android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                    },
+                    () -> {
+                        if (ctx != null) {
+                            android.widget.Toast.makeText(ctx, Translator.get(Keys.MarkReadFailed), android.widget.Toast.LENGTH_SHORT).show();
+                        }
+                    }
+            );
         } catch (Throwable t) {
             Logger.e(t);
         }

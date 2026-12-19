@@ -1,5 +1,38 @@
 # Changelog
 
+## v1.1.0
+
+### Added
+- **Ghost Mode & Privacy:**
+  - **Mark as Read Now** (`HideSeen.markDialogReadNow`, `ChatHook` 3-dot menu, and long-press on the Ghost toolbar badge) to mark the current chat as read on-demand without disabling Ghost Mode globally.
+  - **Central Per-Chat Privacy Profiles Manager** (`PerChatPrivacyDialog.showProfilesManager`, `PerChatPrivacyManager.getAllProfiles` / `clearAllProfiles`, `MessagesController.getDialogDisplayName`) in TeleVip Settings to inspect, edit, or reset all customized chat profiles in one place.
+  - **Android Quick Settings Tile** (`GhostModeTileService` + `ic_ghost_tile.xml`) to toggle Master Ghost Mode directly from the Android status bar via `RemotePreferences` and libxposed API 102 Hot Reload.
+  - **Scheduled Ghost Mode** (`GhostSchedule`) supporting same-day and overnight time windows (e.g. `22:00 – 07:00`) with zero background alarms/wake-locks and a 24h `TimePickerDialog` UI in Settings.
+  - **Independent Voice / Video-Note Read Receipt Control** (`HideReadMessageContents`) to hide played status (`TL_messages_readMessageContents` / `TL_channels_readMessageContents`) independently of text read receipts, available in both Telegram Settings and Companion Remote Config.
+- **Messages, Comfort & Media:**
+  - **Live Settings Search Bar** in `SettingsActivity` / `SettingsAdapter` to filter TeleVip settings in real time.
+  - **1-Tap Configuration Presets** (`ConfigPresets`: *Stealth Max*, *Balanced*, *Minimal*) with instant live hook synchronization.
+  - **Anti-Missclick Call Confirmation** (`ConfirmActions` hooking `VoIPHelper#startCall`) with live enable/disable toggle.
+  - **Anti-Delete Deletion Timestamp** (`ShowDeletedMessages.recordDeletedTimestamp` + `MessageTimeModifier`) displaying the deletion time (`HH:mm`) directly on deleted message markers.
+  - **Group Keyword & Regex Filter** (`KeywordFilter`) supporting plain keywords and `/regex/` patterns with safe syntax error handling and `[Filtered]` badges in groups/channels.
+  - **View-Once Voice & Video Note Support** in `SecretMediaSave` (`MessageObject#isSecretMedia` hook + clearing `message.media.ttl_seconds`).
+- **Diagnostics, Testing & CI/CD:**
+  - **Hook-Health Traffic Lights** (`🟢`/`🟡`/`🔴`/`⚪`) in `DiagnosticsBuilder` and a visual **Health Summary Banner** in `ModuleStatusActivity`.
+  - **1-Tap PII-Sanitized Markdown Bug Report** generator (`DiagnosticsBuilder.buildGitHubIssueMarkdown` & Companion App *Bug Report* button).
+  - **Edit History Retention & Storage Controls** (**30 / 90 / 365 days** retention selector + **Clear Edit History** with DB size display, `PRAGMA wal_checkpoint(TRUNCATE)`, and `VACUUM`).
+  - **GitHub Actions CI/CD Workflow** (`.github/workflows/ci.yml`) running `testDebugUnitTest`, `lintDebug`, `assembleDebug`, and tagged `assembleRelease` builds.
+  - **Expanded Unit Tests** (`TeleVipCoreUnitTest` — 27 tests covering i18n key parity across all 8 locales, SQLite retention/sidecar hardening, `GhostSchedule`, `PerChatPrivacyManager`, `ConfigPresets`, `KeywordFilter`, deleted timestamps, and `DiagnosticsBuilder` health badges).
+
+### Changed
+- **Companion App Material 3 Redesign (`ModuleStatusActivity`):** migrated from programmatic legacy widgets to XML layout (`activity_module_status.xml`) with `Theme.Material3.DayNight.NoActionBar`, `MaterialToolbar`, `TabLayout` (*Status / Remote Config / Backup & Tools*), `MaterialCardView`, `MaterialSwitch`, `MaterialButton`, Android 15/16 `EdgeToEdge` window insets, and localized `strings.xml` (English & German).
+- **Android 13–16 Predictive Back (`SettingsController`):** registers an `OnBackInvokedCallback` (`PRIORITY_OVERLAY`) on `OnBackInvokedDispatcher` when TeleVip Settings are shown and cleanly unregisters it on hide (with double-hide guard).
+
+### Security
+- **SQLite Sidecar Hardening:** `MessageDatabase.hardenDatabaseFiles()` now applies owner-only (`0600`) permissions to `-wal`, `-shm`, and `-journal` sidecar files in addition to `saveMessages.db`.
+
+### Fixed
+- **i18n Translation Drift:** added 17 previously missing translation keys to `ar.json`, `fa.json`, and `zh.json` and synchronized all new feature keys across all 8 locales (`ar`, `de`, `en`, `es`, `fa`, `pt`, `ru`, `zh`).
+
 ## v1.0.1
 
 ### Fixed

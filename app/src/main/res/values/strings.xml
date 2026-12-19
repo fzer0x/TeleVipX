@@ -1,4 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">TeleVip X</string>
     <string name="xposed_description">TeleVip X — Extra features for Telegram clients (libxposed API 102)</string>
+
+    <!-- Companion App: Header & Tabs -->
+    <string name="companion_title">TeleVip X Companion</string>
+    <string name="companion_subtitle">libxposed API 102 · Central Control &amp; Diagnostics</string>
+    <string name="tab_status">Status</string>
+    <string name="tab_remote_config">Remote Config</string>
+    <string name="tab_tools">Backup &amp; Tools</string>
+
+    <!-- Status Tab -->
+    <string name="section_framework_status">Framework Status</string>
+    <string name="section_running_targets">Running Hooked Targets</string>
+    <string name="section_active_scope">Active Scope</string>
+    <string name="btn_refresh">Refresh</string>
+    <string name="btn_hot_reload_all">Hot Reload All</string>
+    <string name="btn_copy_status">Copy Status</string>
+    <string name="btn_copy_bugreport">Bug Report</string>
+    <string name="btn_reload">Reload</string>
+
+    <string name="health_ok_targets">🟢 Healthy · API 102 · %1$d active target(s)</string>
+    <string name="health_connected_idle">🟡 Connected · API 102 · No running Telegram targets</string>
+    <string name="health_legacy_api">🟡 Legacy Framework API %1$d (Hot Reload unavailable)</string>
+    <string name="health_disconnected">🔴 Disconnected · Enable module in Xposed Manager</string>
+
+    <string name="service_not_connected">Service: Not connected\nEnable TeleVip X in a libxposed API 102+ framework (e.g. Vector / LSPosed 102+).</string>
+    <string name="service_error">Service error: %1$s</string>
+    <string name="scope_unavailable">(unavailable)</string>
+    <string name="scope_empty">(no scoped apps)</string>
+    <string name="targets_empty">No running hooked Telegram processes.</string>
+    <string name="targets_api_unsupported">Framework API %1$d does not support getRunningTargets / hotReloadModule (requires API 102).</string>
+    <string name="fw_info_format">Framework: %1$s\nVersion:   %2$s (%3$d)\nAPI Level: %4$d (%5$s)\nCaps:      %6$s</string>
+    <string name="fw_api_ready">Hot Reload Ready</string>
+    <string name="fw_api_legacy">Legacy</string>
+    <string name="fw_caps_none">NONE</string>
+    <string name="target_info_format">%1$s\npid=%2$d  uid=%3$d  state=%4$s  ver=%5$d</string>
+
+    <!-- Remote Config Tab -->
+    <string name="section_remote_config">Central Remote Config (All Clients)</string>
+    <string name="remote_sync_enable">Enable Remote Prefs Sync (televip_prefs)</string>
+    <string name="remote_sync_hint">Syncs settings centrally across all scoped Telegram clients.</string>
+    <string name="btn_apply_reload">Apply Config &amp; Hot Reload All</string>
+
+    <string name="feat_hide_seen_private">Ghost: Hide Seen (Private Chats)</string>
+    <string name="feat_hide_seen_channel">Ghost: Hide Seen (Channels &amp; Groups)</string>
+    <string name="feat_hide_voice_read">Ghost: Hide Voice/Video-Note Played</string>
+    <string name="feat_mark_read_after_send">Ghost: Mark Read After Send</string>
+    <string name="feat_hide_typing">Ghost: Hide Typing Indicator</string>
+    <string name="feat_hide_story_view">Ghost: Hide Story View</string>
+    <string name="feat_hide_online">Ghost: Hide Online Status</string>
+    <string name="feat_hide_phone">Ghost: Hide Phone Number</string>
+    <string name="feat_show_deleted">Messages: Show Deleted Messages</string>
+    <string name="feat_save_edits">Messages: Save Edits History</string>
+    <string name="feat_show_msg_id">Messages: Show Message ID</string>
+    <string name="feat_secret_media_save">Media: Secret Media Save</string>
+    <string name="feat_prevent_media">Media: Prevent Secret Media Delete</string>
+    <string name="feat_save_stories">Media: Enable Saving Stories</string>
+    <string name="feat_voice_to_music">Media: Voice to Music (Save Voice)</string>
+    <string name="feat_download_speed">Connections: Boost Download Speed</string>
+    <string name="feat_remove_content_saving">Other: Remove Content Saving Restrictions</string>
+    <string name="feat_block_sponsored">Other: Block Sponsored Messages</string>
+    <string name="feat_local_premium">Other: Local Telegram Premium</string>
+    <string name="feat_disable_stories">Other: Disable Stories</string>
+    <string name="feat_hide_update">Other: Hide App Update Prompts</string>
+
+    <!-- Backup & Tools Tab -->
+    <string name="section_backup">Config Backup &amp; Restore (JSON)</string>
+    <string name="backup_description">Export or restore your TeleVip X configuration as a type-safe JSON file via Android Storage Access Framework.</string>
+    <string name="btn_export_json">Export JSON</string>
+    <string name="btn_import_json">Import JSON</string>
+
+    <string name="section_dexkit">DexKit Cache Manager (R8 Clients)</string>
+    <string name="dexkit_connect_hint">Connect to XposedService to manage DexKit cache.</string>
+    <string name="dexkit_last_reset">Last DexKit cache reset request: %1$s\nTriggering a reset forces R8 Telegram clients to rebuild their DexKit symbol cache.</string>
+    <string name="dexkit_never">never</string>
+    <string name="dexkit_remote_unavailable">Remote preferences unavailable — DexKit cache reset requires PROP_CAP_REMOTE.</string>
+    <string name="btn_reset_dexkit">Reset DexKit Cache &amp; Hot Reload</string>
+
+    <string name="section_credits">Credits &amp; About</string>
+    <string name="credits_body">TeleVip X is an independent fork of the discontinued project TeleVip-LSPosed by @mustafa1dev.\nhttps://github.com/mustafa1dev/TeleVip-LSPosed\n\nPartially based on Re-Telegram (Sakion-Team).</string>
+
+    <!-- Toasts -->
+    <string name="toast_save_failed">Failed to save %1$s: %2$s</string>
+    <string name="toast_dexkit_requested">DexKit cache reset requested — reloading targets</string>
+    <string name="toast_dexkit_failed">DexKit reset failed: %1$s</string>
+    <string name="toast_service_not_connected">XposedService not connected</string>
+    <string name="toast_export_success">Config exported successfully</string>
+    <string name="toast_export_failed">Export failed: %1$s</string>
+    <string name="toast_import_success">Imported %1$d settings</string>
+    <string name="toast_import_failed">Import failed: %1$s</string>
+    <string name="toast_remote_sync_on">Remote Prefs Sync: ON</string>
+    <string name="toast_remote_sync_off">Remote Prefs Sync: OFF</string>
+    <string name="toast_remote_unavailable">Remote Prefs unavailable: %1$s</string>
+    <string name="toast_status_copied">Status copied to clipboard</string>
+    <string name="toast_bugreport_copied">Markdown bug report copied to clipboard</string>
+    <string name="toast_hot_reload_failed">Hot reload failed: %1$s</string>
+    <string name="toast_generic_error">Error: %1$s</string>
+
+    <!-- Quick Settings Tile -->
+    <string name="qs_tile_ghost_label">TeleVip Ghost</string>
+    <string name="qs_tile_ghost_on">Active</string>
+    <string name="qs_tile_ghost_off">Off</string>
+    <string name="qs_tile_ghost_unavailable">Disconnected</string>
 </resources>

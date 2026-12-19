@@ -94,12 +94,25 @@ public class SecretMediaSave implements FeatureModule {
             if (!isEnable) {
                 isEnable = true;
                 if (ClassLoad.getClass(ClassNames.MESSAGE_OBJECT) != null) {
-                    HMethod.hookMethodAndDeoptimize(ClassLoad.getClass(ClassNames.MESSAGE_OBJECT), Obfuscate.getMethodName("MessageObject", "isSecret"), new BaseMethodHook("media:MessageObject#isSecret") {
+                    Class<?> msgObjCls = ClassLoad.getClass(ClassNames.MESSAGE_OBJECT);
+                    HMethod.hookMethodAndDeoptimize(msgObjCls, Obfuscate.getMethodName("MessageObject", "isSecret"), new BaseMethodHook("media:MessageObject#isSecret") {
                         @Override
                         protected void beforeMethod(MethodHookParam param) {
                             if (ConfigManager.secretMediaSave.isEnable()) param.setResult(false);
                         }
                     });
+                    // Also unlock View-Once voice & round video notes when isSecretMedia() is present
+                    try {
+                        String secretMediaMethod = Obfuscate.getMethodName("MessageObject", "isSecretMedia");
+                        if (io.github.fzer0x.televipx.xposed.ReflectHelper.findMethodExact(msgObjCls, secretMediaMethod) != null) {
+                            HMethod.hookMethodAndDeoptimize(msgObjCls, secretMediaMethod, new BaseMethodHook("media:MessageObject#isSecretMedia") {
+                                @Override
+                                protected void beforeMethod(MethodHookParam param) {
+                                    if (ConfigManager.secretMediaSave.isEnable()) param.setResult(false);
+                                }
+                            });
+                        }
+                    } catch (Throwable ignored) {}
                 }
                 if (ClassLoad.getClass(ClassNames.CHAT_MESSAGE_CELL_DELEGATE) != null) {
                     HMethod.hookMethod(ClassLoad.getClass(ClassNames.CHAT_MESSAGE_CELL_DELEGATE), Obfuscate.getMethodName("ChatActivity$ChatMessageCellDelegate", "didPressImage"), ArgsResolver.merge("didPressImage", new Class[]{ClassLoad.getClass(ClassNames.CHAT_MESSAGE_CELL), float.class, float.class, boolean.class}, new BaseMethodHook("media:ChatMessageCellDelegate#didPressImage") {
@@ -113,6 +126,7 @@ public class SecretMediaSave implements FeatureModule {
                                         if (messageObject.getMessageObject() != null) {
                                             TLRPC.Message message = messageObject.getMessageOwner();
                                             if (message.getTtl() > 0) message.setTtl(0);
+                                            clearViewOnceMediaTtl(message.get_Message());
                                         }
                                         bindPhotoViewerToActivity(messageCell);
                                     }
@@ -149,6 +163,22 @@ public class SecretMediaSave implements FeatureModule {
         } catch (Throwable e){
             Logger.e(e);
         }
+    }
+
+    /**
+     * Clears Telegram's View-Once sentinel ({@code ttl_seconds == Integer.MAX_VALUE}) or positive TTL
+     * on {@code message.media} so View-Once voice/video notes and secret photos can be replayed and saved.
+     */
+    private static void clearViewOnceMediaTtl(Object tlMessage) {
+        if (tlMessage == null) return;
+        try {
+            Object media = io.github.fzer0x.televipx.xposed.ReflectHelper.getObjectField(tlMessage, "media");
+            if (media == null) return;
+            int ttlSeconds = io.github.fzer0x.televipx.xposed.ReflectHelper.getIntField(media, "ttl_seconds");
+            if (ttlSeconds > 0) {
+                io.github.fzer0x.televipx.xposed.ReflectHelper.setIntField(media, "ttl_seconds", 0);
+            }
+        } catch (Throwable ignored) {}
     }
 
     private static void bindPhotoViewerToActivity(ChatMessageCell cell) {

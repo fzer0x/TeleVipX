@@ -2,11 +2,15 @@ package io.github.fzer0x.televipx.settings.controller;
 
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
+import android.app.Activity;
 import android.content.Context;
+import android.os.Build;
 import android.view.View;
 import android.view.animation.AccelerateDecelerateInterpolator;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackInvokedDispatcher;
 
 import io.github.fzer0x.televipx.Configs.ConfigPreferences;
 import io.github.fzer0x.televipx.language.Keys;
@@ -24,7 +28,40 @@ public class SettingsController {
 
     public SettingsActivity settingsActivity;
 
+    private Object predictiveBackCallback;
+    private Activity predictiveBackHostActivity;
+    private volatile boolean isHiding = false;
+
     public SettingsController() {}
+
+    private void registerPredictiveBack(Activity activity) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || activity == null) return;
+        unregisterPredictiveBack();
+        try {
+            OnBackInvokedCallback callback = this::hide;
+            activity.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    OnBackInvokedDispatcher.PRIORITY_OVERLAY,
+                    callback
+            );
+            predictiveBackCallback = callback;
+            predictiveBackHostActivity = activity;
+        } catch (Throwable t) {
+            Logger.e(t);
+        }
+    }
+
+    private void unregisterPredictiveBack() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return;
+        Object cb = predictiveBackCallback;
+        Activity host = predictiveBackHostActivity;
+        predictiveBackCallback = null;
+        predictiveBackHostActivity = null;
+        if (cb instanceof OnBackInvokedCallback && host != null) {
+            try {
+                host.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((OnBackInvokedCallback) cb);
+            } catch (Throwable ignored) {}
+        }
+    }
 
     public void openView(){
         try {
@@ -67,7 +104,10 @@ public class SettingsController {
     }
 
     public void show(View target) {
-        LaunchActivity launchActivity = new LaunchActivity(Utils.getCurrentActivity());
+        isHiding = false;
+        Activity currentActivity = Utils.getCurrentActivity();
+        LaunchActivity launchActivity = new LaunchActivity(currentActivity);
+        registerPredictiveBack(currentActivity);
         if (target.getParent() == null) {
             launchActivity.frameLayout.addView(target);
         }
@@ -98,10 +138,13 @@ public class SettingsController {
     }
 
     public void hide() {
+        unregisterPredictiveBack();
+        if (isHiding) return;
         if (settingsView == null) {
             SettingsActivity.isSettings = false;
             return;
         }
+        isHiding = true;
         View target = settingsView;
         LaunchActivity launchActivity = new LaunchActivity(target.getContext());
         for (int i = 0; i < launchActivity.frameLayout.getChildCount(); i++) {
@@ -128,6 +171,7 @@ public class SettingsController {
                         }
                         settingsView = null;
                         SettingsActivity.isSettings = false;
+                        isHiding = false;
                     }
                 })
                 .start();

@@ -62,6 +62,60 @@ public class MessagesController {
         return ReflectHelper.callStaticMethod(ClassLoad.getClass(ClassNames.MESSAGES_CONTROLLER), Obfuscate.getMethodName("MessagesController", "getInputChannel"), id);
     }
 
+    public TLRPC.InputPeer getInputPeer(long dialogId) {
+        try {
+            Object raw = ReflectHelper.callMethod(messagesController, Obfuscate.getMethodName("MessagesController", "getInputPeer"), dialogId);
+            return raw != null ? new TLRPC.InputPeer(raw) : null;
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    /**
+     * Best-effort lookup of a human-readable chat/user title for UI dialogs (e.g. Per-Chat Privacy Manager).
+     * Falls back to {@code null} if obfuscated or not cached in memory.
+     */
+    public String getDialogDisplayName(long dialogId) {
+        if (dialogId == 0L || messagesController == null) return null;
+        try {
+            if (dialogId > 0L) {
+                Object user = ReflectHelper.callMethod(messagesController, Obfuscate.getMethodName("MessagesController", "getUser"), dialogId);
+                if (user != null) {
+                    Object first = safeField(user, "first_name");
+                    Object last = safeField(user, "last_name");
+                    Object username = safeField(user, "username");
+                    StringBuilder sb = new StringBuilder();
+                    if (first instanceof String && !((String) first).isEmpty()) sb.append(first);
+                    if (last instanceof String && !((String) last).isEmpty()) {
+                        if (sb.length() > 0) sb.append(' ');
+                        sb.append(last);
+                    }
+                    if (sb.length() == 0 && username instanceof String && !((String) username).isEmpty()) {
+                        sb.append('@').append(username);
+                    }
+                    if (sb.length() > 0) return sb.toString();
+                }
+            } else {
+                Object chat = ReflectHelper.callMethod(messagesController, Obfuscate.getMethodName("MessagesController", "getChat"), -dialogId);
+                if (chat != null) {
+                    Object title = safeField(chat, "title");
+                    if (title instanceof String && !((String) title).isEmpty()) {
+                        return (String) title;
+                    }
+                }
+            }
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
+    private static Object safeField(Object obj, String name) {
+        try {
+            return ReflectHelper.getObjectField(obj, name);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
     public MessagesStorage getMessagesStorage() {
         return new MessagesStorage(ReflectHelper.callMethod(messagesController, Obfuscate.getMethodName("MessagesController", "getMessagesStorage")));
     }

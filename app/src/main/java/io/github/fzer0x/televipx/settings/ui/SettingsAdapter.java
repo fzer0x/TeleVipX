@@ -36,16 +36,78 @@ import io.github.fzer0x.televipx.xposed.ReflectHelper;
 public class SettingsAdapter {
 
     private static boolean isLongText = false;
+    private static String searchQuery = "";
+    private static List<ConfigItem> cachedVisibleItems = null;
 
-    public static int getRow(int position) { return ConfigManager.getItems().get(position).getType(); }
+    public static void setSearchQuery(String query) {
+        String normalized = query != null ? query.trim().toLowerCase(java.util.Locale.ROOT) : "";
+        if (!normalized.equals(searchQuery)) {
+            searchQuery = normalized;
+            cachedVisibleItems = null;
+        }
+    }
+
+    public static List<ConfigItem> getVisibleItems() {
+        List<ConfigItem> all = ConfigManager.getItems();
+        if (searchQuery.isEmpty()) {
+            return all;
+        }
+        if (cachedVisibleItems != null) {
+            return cachedVisibleItems;
+        }
+        java.util.ArrayList<ConfigItem> filtered = new java.util.ArrayList<>();
+        ConfigItem pendingHeader = null;
+        for (ConfigItem item : all) {
+            if (item == null) continue;
+            int type = item.getType();
+            if (type == ConfigItem.HEADER) {
+                pendingHeader = item;
+                continue;
+            }
+            if (type == ConfigItem.DIVIDER || type == ConfigItem.INFO) {
+                continue;
+            }
+            if (matchesSearch(item, searchQuery)) {
+                if (pendingHeader != null) {
+                    filtered.add(pendingHeader);
+                    pendingHeader = null;
+                }
+                filtered.add(item);
+            }
+        }
+        cachedVisibleItems = filtered;
+        return filtered;
+    }
+
+    private static boolean matchesSearch(ConfigItem item, String query) {
+        if (item.getKey() != null) {
+            String title = Translator.get(item.getKey());
+            if (title != null && title.toLowerCase(java.util.Locale.ROOT).contains(query)) {
+                return true;
+            }
+            if (item.getKey().toLowerCase(java.util.Locale.ROOT).contains(query)) {
+                return true;
+            }
+        }
+        if (item.getType() == ConfigItem.EXPANDABLE_SWITCH && item.getChildren() != null) {
+            for (ConfigItem child : item.getChildren()) {
+                if (child != null && matchesSearch(child, query)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    public static int getRow(int position) { return getVisibleItems().get(position).getType(); }
 
     public static int getRowCount() {
-        return ConfigManager.getItems().size();
+        return getVisibleItems().size();
     }
 
     public static void onBindViewHolder(Object holder, SettingsController settingsController, int position, int viewType) {
         try {
-            List<ConfigItem> items = ConfigManager.getItems();
+            List<ConfigItem> items = getVisibleItems();
             ConfigItem item = items.get(position);
             boolean divider = TelegramStyle.shouldShowDivider(position, items);
 
@@ -119,6 +181,21 @@ public class SettingsAdapter {
                         String val = Translator.get(Keys.GhostExceptionsCount,
                                 io.github.fzer0x.televipx.features.ghostMode.GhostModeExceptions.getCount());
                         settingsCell.cell.setTextAndValue(Translator.get(item.getKey()), val, false, divider);
+                    } else if (item.getKey().equals(Keys.PerChatProfiles)) {
+                        String val = Translator.get(Keys.GhostExceptionsCount,
+                                io.github.fzer0x.televipx.features.privacy.PerChatPrivacyManager.getCustomProfileCount());
+                        settingsCell.cell.setTextAndValue(Translator.get(item.getKey()), val, false, divider);
+                    } else if (item.getKey().equals(Keys.GhostSchedule)) {
+                        String val;
+                        if (!io.github.fzer0x.televipx.features.ghostMode.GhostSchedule.isEnabled()) {
+                            val = Translator.get(Keys.GhostScheduleOff);
+                        } else if (io.github.fzer0x.televipx.features.ghostMode.GhostSchedule.isScheduleActiveNow()) {
+                            val = Translator.get(Keys.GhostScheduleActive) + " · "
+                                    + io.github.fzer0x.televipx.features.ghostMode.GhostSchedule.formatCurrentRange();
+                        } else {
+                            val = io.github.fzer0x.televipx.features.ghostMode.GhostSchedule.formatCurrentRange();
+                        }
+                        settingsCell.cell.setTextAndValue(Translator.get(item.getKey()), val, false, divider);
                     } else if (item.getKey().equals(Keys.DownloadSpeedMode)) {
                         int preset = io.github.fzer0x.televipx.Configs.ConfigPreferences.getInt(Keys.DownloadSpeedMode);
                         String val = preset == 1 ? Translator.get(Keys.SpeedFast)
@@ -131,6 +208,27 @@ public class SettingsAdapter {
                                 : style == 2 ? Translator.get(Keys.MarkerIconAndText)
                                 : Translator.get(Keys.MarkerText);
                         settingsCell.cell.setTextAndValue(Translator.get(item.getKey()), val, false, divider);
+                    } else if (item.getKey().equals(Keys.EditsHistoryRetention)) {
+                        int mode = io.github.fzer0x.televipx.Configs.ConfigPreferences.getInt(Keys.EditsHistoryRetention);
+                        String val = mode == io.github.fzer0x.televipx.Database.MessageDatabase.RETENTION_30_DAYS
+                                ? Translator.get(Keys.Retention30Days)
+                                : mode == io.github.fzer0x.televipx.Database.MessageDatabase.RETENTION_365_DAYS
+                                ? Translator.get(Keys.Retention365Days)
+                                : Translator.get(Keys.Retention90Days);
+                        settingsCell.cell.setTextAndValue(Translator.get(item.getKey()), val, false, divider);
+                    } else if (item.getKey().equals(Keys.ClearEditsHistory)) {
+                        String sizeStr = io.github.fzer0x.televipx.Database.MessageDatabase.formatSize(
+                                io.github.fzer0x.televipx.Database.MessageDatabase.getDatabaseSizeBytes()
+                        );
+                        settingsCell.cell.setTextAndValue(Translator.get(item.getKey()), sizeStr, false, divider);
+                        settingsCell.cell.getTextView().setTextColor(ThemeColors.getDangerColor());
+                    } else if (item.getKey().equals(Keys.KeywordFilter)) {
+                        String val = Translator.get(Keys.KeywordFilterCount,
+                                io.github.fzer0x.televipx.features.messages.KeywordFilter.getRuleCount());
+                        settingsCell.cell.setTextAndValue(Translator.get(item.getKey()), val, false, divider);
+                    } else if (item.getKey().equals(Keys.ConfigPresets)) {
+                        settingsCell.cell.setText(Translator.get(item.getKey()), divider);
+                        settingsCell.cell.getTextView().setTextColor(ThemeColors.getTextBlueColor());
                     } else {
                         settingsCell.cell.setText(Translator.get(item.getKey()), divider);
                         if (item.getKey().equals(Keys.RestartApp)) {
@@ -247,6 +345,72 @@ public class SettingsAdapter {
                                         }
                                     });
                             styleDlg.show();
+                            break;
+                        case Keys.EditsHistoryRetention:
+                            int curRet = io.github.fzer0x.televipx.Configs.ConfigPreferences.getInt(Keys.EditsHistoryRetention);
+                            int checkedIdx = curRet == io.github.fzer0x.televipx.Database.MessageDatabase.RETENTION_30_DAYS ? 0
+                                    : curRet == io.github.fzer0x.televipx.Database.MessageDatabase.RETENTION_365_DAYS ? 2 : 1;
+                            Dialog retDlg = DialogUtils.createSingleChoiceDialog((Activity) settingsController.getContext(), new String[]{
+                                            Translator.get(Keys.Retention30Days),
+                                            Translator.get(Keys.Retention90Days),
+                                            Translator.get(Keys.Retention365Days)},
+                                    Translator.get(Keys.EditsHistoryRetention), checkedIdx, (dialog, which) -> {
+                                        int mapped = which == 0
+                                                ? io.github.fzer0x.televipx.Database.MessageDatabase.RETENTION_30_DAYS
+                                                : which == 2
+                                                ? io.github.fzer0x.televipx.Database.MessageDatabase.RETENTION_365_DAYS
+                                                : io.github.fzer0x.televipx.Database.MessageDatabase.RETENTION_90_DAYS;
+                                        io.github.fzer0x.televipx.Configs.ConfigPreferences.putInt(Keys.EditsHistoryRetention, mapped);
+                                        io.github.fzer0x.televipx.features.messages.SaveEditsHistory.pruneEditHistory();
+                                        if (settingsController.settingsActivity.listView.getAdapter() != null) {
+                                            settingsController.settingsActivity.listView.getAdapter().notifyItemChanged(position);
+                                        }
+                                    });
+                            retDlg.show();
+                            break;
+                        case Keys.ClearEditsHistory:
+                            new android.app.AlertDialog.Builder(settingsController.getContext())
+                                    .setTitle(Translator.get(Keys.ClearEditsHistory))
+                                    .setMessage(Translator.get(Keys.ClearEditsHistoryConfirm))
+                                    .setPositiveButton(Translator.get(Keys.Done), (dialog, which) -> {
+                                        io.github.fzer0x.televipx.features.messages.SaveEditsHistory.clearEditHistory(() -> {
+                                            AndroidUtilities.runOnUIThread(() -> {
+                                                android.widget.Toast.makeText(
+                                                        settingsController.getContext(),
+                                                        Translator.get(Keys.EditsHistoryCleared),
+                                                        android.widget.Toast.LENGTH_SHORT
+                                                ).show();
+                                                if (settingsController.settingsActivity != null
+                                                        && settingsController.settingsActivity.listView != null
+                                                        && settingsController.settingsActivity.listView.getAdapter() != null) {
+                                                    settingsController.settingsActivity.listView.getAdapter().notifyItemChanged(position);
+                                                }
+                                            });
+                                        });
+                                    })
+                                    .setNegativeButton(Translator.get(Keys.Cancel), null)
+                                    .show();
+                            break;
+                        case Keys.PerChatProfiles:
+                            io.github.fzer0x.televipx.features.privacy.PerChatPrivacyDialog.showProfilesManager(
+                                    settingsController.getContext(),
+                                    () -> {
+                                        if (settingsController.settingsActivity != null
+                                                && settingsController.settingsActivity.listView != null
+                                                && settingsController.settingsActivity.listView.getAdapter() != null) {
+                                            settingsController.settingsActivity.listView.getAdapter().notifyItemChanged(position);
+                                        }
+                                    }
+                            );
+                            break;
+                        case Keys.GhostSchedule:
+                            showGhostScheduleDialog(settingsController, position);
+                            break;
+                        case Keys.KeywordFilter:
+                            showKeywordFilterDialog(settingsController, position);
+                            break;
+                        case Keys.ConfigPresets:
+                            showConfigPresetsDialog(settingsController);
                             break;
                         case Keys.GhostExceptions:
                             showGhostExceptionsDialog(settingsController, position);
@@ -375,6 +539,144 @@ public class SettingsAdapter {
         }));
         dialog.setNegativeButton(Translator.get(Keys.Cancel), null);
         dialog.show();
+    }
+
+    private static void showGhostScheduleDialog(SettingsController settingsController, int position) {
+        Context ctx = settingsController.getContext();
+        io.github.fzer0x.televipx.virtuals.ActionBar.AlertDialog dialog =
+                new io.github.fzer0x.televipx.virtuals.ActionBar.AlertDialog(ctx);
+        dialog.setTitle(Translator.get(Keys.GhostSchedule));
+
+        android.widget.LinearLayout layout = new android.widget.LinearLayout(ctx);
+        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
+        layout.setPadding(40, 20, 40, 10);
+
+        android.widget.CheckBox enableCheck = new android.widget.CheckBox(ctx);
+        enableCheck.setText(Translator.get(Keys.GhostScheduleEnable));
+        enableCheck.setTextSize(14);
+        enableCheck.setTextColor(ThemeColors.getTextColor());
+        enableCheck.setChecked(io.github.fzer0x.televipx.features.ghostMode.GhostSchedule.isEnabled());
+        layout.addView(enableCheck);
+
+        final int[] startMin = {io.github.fzer0x.televipx.features.ghostMode.GhostSchedule.getStartMinutes()};
+        final int[] endMin = {io.github.fzer0x.televipx.features.ghostMode.GhostSchedule.getEndMinutes()};
+
+        android.widget.Button startBtn = new android.widget.Button(ctx);
+        startBtn.setText(Translator.get(Keys.GhostScheduleStart) + ": "
+                + io.github.fzer0x.televipx.features.ghostMode.GhostSchedule.formatTime(startMin[0]));
+        startBtn.setOnClickListener(v -> new android.app.TimePickerDialog(
+                ctx,
+                (view, hourOfDay, minute) -> {
+                    startMin[0] = hourOfDay * 60 + minute;
+                    startBtn.setText(Translator.get(Keys.GhostScheduleStart) + ": "
+                            + io.github.fzer0x.televipx.features.ghostMode.GhostSchedule.formatTime(startMin[0]));
+                },
+                startMin[0] / 60,
+                startMin[0] % 60,
+                true
+        ).show());
+        layout.addView(startBtn);
+
+        android.widget.Button endBtn = new android.widget.Button(ctx);
+        endBtn.setText(Translator.get(Keys.GhostScheduleEnd) + ": "
+                + io.github.fzer0x.televipx.features.ghostMode.GhostSchedule.formatTime(endMin[0]));
+        endBtn.setOnClickListener(v -> new android.app.TimePickerDialog(
+                ctx,
+                (view, hourOfDay, minute) -> {
+                    endMin[0] = hourOfDay * 60 + minute;
+                    endBtn.setText(Translator.get(Keys.GhostScheduleEnd) + ": "
+                            + io.github.fzer0x.televipx.features.ghostMode.GhostSchedule.formatTime(endMin[0]));
+                },
+                endMin[0] / 60,
+                endMin[0] % 60,
+                true
+        ).show());
+        layout.addView(endBtn);
+
+        dialog.setView(layout);
+        dialog.setPositiveButton(Translator.get(Keys.Done), io.github.fzer0x.televipx.virtuals.ActionBar.AlertDialog.click(() -> {
+            io.github.fzer0x.televipx.features.ghostMode.GhostSchedule.setSchedule(
+                    enableCheck.isChecked(), startMin[0], endMin[0]
+            );
+            io.github.fzer0x.televipx.features.ghostMode.GhostMode.syncState();
+            if (settingsController.settingsActivity != null) {
+                settingsController.settingsActivity.refreshHeaderStatus();
+                if (settingsController.settingsActivity.listView != null
+                        && settingsController.settingsActivity.listView.getAdapter() != null) {
+                    settingsController.settingsActivity.listView.getAdapter().notifyItemChanged(position);
+                }
+            }
+        }));
+        dialog.setNegativeButton(Translator.get(Keys.Cancel), null);
+        dialog.show();
+    }
+
+    private static void showKeywordFilterDialog(SettingsController settingsController, int position) {
+        Context ctx = settingsController.getContext();
+        io.github.fzer0x.televipx.virtuals.ActionBar.AlertDialog dialog =
+                new io.github.fzer0x.televipx.virtuals.ActionBar.AlertDialog(ctx);
+        dialog.setTitle(Translator.get(Keys.KeywordFilter));
+
+        android.widget.LinearLayout layout = new android.widget.LinearLayout(ctx);
+        layout.setOrientation(android.widget.LinearLayout.VERTICAL);
+        layout.setPadding(40, 20, 40, 10);
+
+        TextView hint = new TextView(ctx);
+        hint.setText(Translator.get(Keys.KeywordFilterHint));
+        hint.setTextSize(13);
+        hint.setTextColor(ThemeColors.getTextColor());
+        layout.addView(hint);
+
+        android.widget.EditText input = new android.widget.EditText(ctx);
+        input.setText(io.github.fzer0x.televipx.features.messages.KeywordFilter.getRawRules());
+        input.setHint("crypto, giveaway, /free\\s+ton/i");
+        input.setTextColor(ThemeColors.getTextColor());
+        input.setHintTextColor(0xFF888888);
+        layout.addView(input);
+
+        dialog.setView(layout);
+        dialog.setPositiveButton(Translator.get(Keys.Done), io.github.fzer0x.televipx.virtuals.ActionBar.AlertDialog.click(() -> {
+            io.github.fzer0x.televipx.features.messages.KeywordFilter.saveRawRules(input.getText().toString());
+            io.github.fzer0x.televipx.features.messages.MessageTimeModifier.syncState();
+            if (settingsController.settingsActivity != null
+                    && settingsController.settingsActivity.listView != null
+                    && settingsController.settingsActivity.listView.getAdapter() != null) {
+                settingsController.settingsActivity.listView.getAdapter().notifyItemChanged(position);
+            }
+        }));
+        dialog.setNegativeButton(Translator.get(Keys.Cancel), null);
+        dialog.show();
+    }
+
+    private static void showConfigPresetsDialog(SettingsController settingsController) {
+        Activity act = (Activity) settingsController.getContext();
+        String[] labels = new String[]{
+                Translator.get(Keys.PresetStealthMax),
+                Translator.get(Keys.PresetBalanced),
+                Translator.get(Keys.PresetMinimal)
+        };
+        Dialog dlg = DialogUtils.createSingleChoiceDialog(
+                act,
+                labels,
+                Translator.get(Keys.ConfigPresets),
+                -1,
+                (dialog, which) -> {
+                    io.github.fzer0x.televipx.Configs.ConfigPresets.Preset preset =
+                            which == 0 ? io.github.fzer0x.televipx.Configs.ConfigPresets.Preset.STEALTH_MAX
+                                    : which == 2 ? io.github.fzer0x.televipx.Configs.ConfigPresets.Preset.MINIMAL
+                                    : io.github.fzer0x.televipx.Configs.ConfigPresets.Preset.BALANCED;
+                    io.github.fzer0x.televipx.Configs.ConfigPresets.apply(preset);
+                    if (settingsController.settingsActivity != null) {
+                        settingsController.settingsActivity.refreshHeaderStatus();
+                        if (settingsController.settingsActivity.listView != null
+                                && settingsController.settingsActivity.listView.getAdapter() != null) {
+                            settingsController.settingsActivity.listView.getAdapter().notifyDataSetChanged();
+                        }
+                    }
+                    android.widget.Toast.makeText(act, Translator.get(Keys.PresetApplied), android.widget.Toast.LENGTH_SHORT).show();
+                }
+        );
+        dlg.show();
     }
 
     public static void showModuleStatusDialog(Context ctx) {

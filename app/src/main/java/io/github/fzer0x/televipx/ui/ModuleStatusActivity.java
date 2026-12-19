@@ -9,19 +9,27 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
-import android.widget.CheckBox;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
-import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+
+import com.google.android.material.appbar.AppBarLayout;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.materialswitch.MaterialSwitch;
+import com.google.android.material.tabs.TabLayout;
 
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -37,6 +45,7 @@ import java.util.Map;
 
 import io.github.fzer0x.televipx.Configs.ConfigBackupManager;
 import io.github.fzer0x.televipx.Configs.ConfigPreferences;
+import io.github.fzer0x.televipx.R;
 import io.github.fzer0x.televipx.language.Keys;
 import io.github.fzer0x.televipx.xposed.XposedServiceManager;
 import io.github.libxposed.service.HookedTarget;
@@ -44,60 +53,80 @@ import io.github.libxposed.service.HotReloadResult;
 import io.github.libxposed.service.XposedService;
 
 /**
- * Full-featured Companion App powered by libxposed API 102 {@link XposedService}:
- * - Framework diagnostics, active scope, running hooked targets & live Hot Reload
- * - Centralized Remote Preferences editor across all scoped Telegram clients
- * - Type-safe JSON Config Backup & Restore via Storage Access Framework (SAF)
- * - Remote DexKit cache invalidation & rebuild trigger
+ * Material 3 Companion App powered by libxposed API 102 {@link XposedService}:
+ * - Status Tab: Framework diagnostics, running hooked targets & live Hot Reload, active scope
+ * - Remote Config Tab: Centralized Remote Preferences editor across all scoped Telegram clients
+ * - Backup & Tools Tab: Type-safe JSON Config Backup & Restore (SAF) and DexKit cache manager
  */
 public class ModuleStatusActivity extends AppCompatActivity implements XposedServiceManager.ServiceStateListener {
 
+    private static final class FeatureSpec {
+        final String key;
+        @StringRes
+        final int labelRes;
+
+        FeatureSpec(String key, @StringRes int labelRes) {
+            this.key = key;
+            this.labelRes = labelRes;
+        }
+    }
+
+    private static final FeatureSpec[] REMOTE_FEATURE_SPECS = new FeatureSpec[]{
+            new FeatureSpec(Keys.HideSeenPrivateChat, R.string.feat_hide_seen_private),
+            new FeatureSpec(Keys.HideSeenChannel, R.string.feat_hide_seen_channel),
+            new FeatureSpec(Keys.HideReadMessageContents, R.string.feat_hide_voice_read),
+            new FeatureSpec(Keys.MarkReadAfterSend, R.string.feat_mark_read_after_send),
+            new FeatureSpec(Keys.HideTyping, R.string.feat_hide_typing),
+            new FeatureSpec(Keys.HideStoryView, R.string.feat_hide_story_view),
+            new FeatureSpec(Keys.HideOnline, R.string.feat_hide_online),
+            new FeatureSpec(Keys.HidePhone, R.string.feat_hide_phone),
+            new FeatureSpec(Keys.ShowDeletedMessages, R.string.feat_show_deleted),
+            new FeatureSpec(Keys.SaveEditsHistory, R.string.feat_save_edits),
+            new FeatureSpec(Keys.ShowMessageID, R.string.feat_show_msg_id),
+            new FeatureSpec(Keys.SecretMediaSave, R.string.feat_secret_media_save),
+            new FeatureSpec(Keys.PreventMedia, R.string.feat_prevent_media),
+            new FeatureSpec(Keys.EnableSavingStories, R.string.feat_save_stories),
+            new FeatureSpec(Keys.EnableVoiceMessageSaving, R.string.feat_voice_to_music),
+            new FeatureSpec(Keys.DownloadSpeed, R.string.feat_download_speed),
+            new FeatureSpec(Keys.RemovesContentSaving, R.string.feat_remove_content_saving),
+            new FeatureSpec(Keys.BlockSponsoredMessages, R.string.feat_block_sponsored),
+            new FeatureSpec(Keys.TelegramPremium, R.string.feat_local_premium),
+            new FeatureSpec(Keys.DisableStories, R.string.feat_disable_stories),
+            new FeatureSpec(Keys.HideUpdateApp, R.string.feat_hide_update)
+    };
+
+    private TextView healthBadgeView;
     private TextView frameworkInfoView;
     private TextView scopeInfoView;
     private TextView dexKitStatusView;
     private LinearLayout targetsContainer;
     private LinearLayout remoteConfigContainer;
-    private Button refreshButton;
-    private Button reloadAllButton;
-    private Button copyStatusButton;
-    private Button applyReloadButton;
-    private Button exportConfigButton;
-    private Button importConfigButton;
-    private Button resetDexKitButton;
-    private CheckBox remoteSyncCheckBox;
-    private boolean updatingRemoteUi = false;
+    private View tabStatusContainer;
+    private View tabRemoteContainer;
+    private View tabToolsContainer;
+    private ScrollView contentScrollView;
 
-    private final Map<String, Switch> remoteFeatureSwitches = new LinkedHashMap<>();
+    private MaterialButton refreshButton;
+    private MaterialButton reloadAllButton;
+    private MaterialButton copyStatusButton;
+    private MaterialButton copyBugReportButton;
+    private MaterialButton applyReloadButton;
+    private MaterialButton exportConfigButton;
+    private MaterialButton importConfigButton;
+    private MaterialButton resetDexKitButton;
+    private MaterialSwitch remoteSyncSwitch;
+
+    private boolean updatingRemoteUi = false;
+    private final Map<String, MaterialSwitch> remoteFeatureSwitches = new LinkedHashMap<>();
 
     private ActivityResultLauncher<String> exportLauncher;
     private ActivityResultLauncher<String[]> importLauncher;
 
-    private static final String[][] REMOTE_FEATURE_SPECS = new String[][]{
-            {Keys.HideSeenPrivateChat, "Ghost: Hide Seen (Private Chats)"},
-            {Keys.HideSeenChannel, "Ghost: Hide Seen (Channels & Groups)"},
-            {Keys.MarkReadAfterSend, "Ghost: Mark Read After Send"},
-            {Keys.HideTyping, "Ghost: Hide Typing Indicator"},
-            {Keys.HideStoryView, "Ghost: Hide Story View"},
-            {Keys.HideOnline, "Ghost: Hide Online Status"},
-            {Keys.HidePhone, "Ghost: Hide Phone Number"},
-            {Keys.ShowDeletedMessages, "Messages: Show Deleted Messages"},
-            {Keys.SaveEditsHistory, "Messages: Save Edits History"},
-            {Keys.ShowMessageID, "Messages: Show Message ID"},
-            {Keys.SecretMediaSave, "Media: Secret Media Save"},
-            {Keys.PreventMedia, "Media: Prevent Secret Media Delete"},
-            {Keys.EnableSavingStories, "Media: Enable Saving Stories"},
-            {Keys.EnableVoiceMessageSaving, "Media: Voice to Music (Save Voice)"},
-            {Keys.DownloadSpeed, "Connections: Boost Download Speed"},
-            {Keys.RemovesContentSaving, "Other: Remove Content Saving Restrictions"},
-            {Keys.BlockSponsoredMessages, "Other: Block Sponsored Messages"},
-            {Keys.TelegramPremium, "Other: Local Telegram Premium"},
-            {Keys.DisableStories, "Other: Disable Stories"},
-            {Keys.HideUpdateApp, "Other: Hide App Update Prompts"}
-    };
-
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
+        EdgeToEdge.enable(this);
         super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_module_status);
 
         exportLauncher = registerForActivityResult(
                 new ActivityResultContracts.CreateDocument("application/json"),
@@ -108,151 +137,106 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
                 this::handleImportUri
         );
 
-        int pad = dp(16);
+        bindViews();
+        applyEdgeToEdgeInsets();
+        setupTabs();
+        buildRemoteFeatureSwitches();
+        setupActions();
+    }
 
-        ScrollView scrollView = new ScrollView(this);
-        scrollView.setFillViewport(true);
+    private void bindViews() {
+        healthBadgeView = findViewById(R.id.healthBadgeView);
+        frameworkInfoView = findViewById(R.id.frameworkInfoView);
+        scopeInfoView = findViewById(R.id.scopeInfoView);
+        dexKitStatusView = findViewById(R.id.dexKitStatusView);
+        targetsContainer = findViewById(R.id.targetsContainer);
+        remoteConfigContainer = findViewById(R.id.remoteConfigContainer);
+        tabStatusContainer = findViewById(R.id.tabStatusContainer);
+        tabRemoteContainer = findViewById(R.id.tabRemoteContainer);
+        tabToolsContainer = findViewById(R.id.tabToolsContainer);
+        contentScrollView = findViewById(R.id.contentScrollView);
 
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(pad, dp(40), pad, pad);
+        refreshButton = findViewById(R.id.refreshButton);
+        reloadAllButton = findViewById(R.id.reloadAllButton);
+        copyStatusButton = findViewById(R.id.copyStatusButton);
+        copyBugReportButton = findViewById(R.id.copyBugReportButton);
+        applyReloadButton = findViewById(R.id.applyReloadButton);
+        exportConfigButton = findViewById(R.id.exportConfigButton);
+        importConfigButton = findViewById(R.id.importConfigButton);
+        resetDexKitButton = findViewById(R.id.resetDexKitButton);
+        remoteSyncSwitch = findViewById(R.id.remoteSyncSwitch);
+    }
 
-        TextView title = new TextView(this);
-        title.setText("TeleVip X — Companion (API 102)");
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 20);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        root.addView(title);
+    private void applyEdgeToEdgeInsets() {
+        AppBarLayout appBar = findViewById(R.id.appBarLayout);
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.rootContainer), (v, windowInsets) -> {
+            Insets bars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+            appBar.setPadding(bars.left, bars.top, bars.right, 0);
+            contentScrollView.setPadding(bars.left, 0, bars.right, bars.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+    }
 
-        TextView subtitle = new TextView(this);
-        subtitle.setText("Manage all scoped Telegram clients centrally via libxposed-service, trigger live Hot Reload, and back up or restore your configuration.");
-        subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        subtitle.setPadding(0, dp(6), 0, dp(16));
-        root.addView(subtitle);
+    private void setupTabs() {
+        TabLayout tabLayout = findViewById(R.id.tabLayout);
+        tabLayout.addTab(tabLayout.newTab().setText(R.string.tab_status));
+        tabLayout.addTab(tabLayout.newTab().setText(R.string.tab_remote_config));
+        tabLayout.addTab(tabLayout.newTab().setText(R.string.tab_tools));
+        tabLayout.addOnTabSelectedListener(new TabLayout.OnTabSelectedListener() {
+            @Override
+            public void onTabSelected(TabLayout.Tab tab) {
+                int pos = tab.getPosition();
+                tabStatusContainer.setVisibility(pos == 0 ? View.VISIBLE : View.GONE);
+                tabRemoteContainer.setVisibility(pos == 1 ? View.VISIBLE : View.GONE);
+                tabToolsContainer.setVisibility(pos == 2 ? View.VISIBLE : View.GONE);
+                contentScrollView.scrollTo(0, 0);
+            }
 
-        // 1. Framework info section
-        root.addView(sectionHeader("Framework Status"));
-        frameworkInfoView = monoTextView();
-        root.addView(frameworkInfoView);
+            @Override
+            public void onTabUnselected(TabLayout.Tab tab) {}
 
-        LinearLayout actions = new LinearLayout(this);
-        actions.setOrientation(LinearLayout.HORIZONTAL);
-        actions.setPadding(0, dp(12), 0, dp(12));
+            @Override
+            public void onTabReselected(TabLayout.Tab tab) {
+                contentScrollView.smoothScrollTo(0, 0);
+            }
+        });
+    }
 
-        refreshButton = new Button(this);
-        refreshButton.setText("Refresh");
+    private void setupActions() {
         refreshButton.setOnClickListener(v -> renderService(XposedServiceManager.getService()));
-        actions.addView(refreshButton);
-
-        reloadAllButton = new Button(this);
-        reloadAllButton.setText("Hot Reload All");
         reloadAllButton.setOnClickListener(v -> hotReloadAll());
-        actions.addView(reloadAllButton, marginStartParams(8));
-
-        copyStatusButton = new Button(this);
-        copyStatusButton.setText("Copy Status");
         copyStatusButton.setOnClickListener(v -> copyDashboardStatus());
-        actions.addView(copyStatusButton, marginStartParams(8));
+        copyBugReportButton.setOnClickListener(v -> copyGitHubBugReport());
 
-        root.addView(actions);
-
-        // 2. Running targets section (API 102)
-        root.addView(sectionHeader("Running Hooked Targets (API 102)"));
-        targetsContainer = new LinearLayout(this);
-        targetsContainer.setOrientation(LinearLayout.VERTICAL);
-        root.addView(targetsContainer);
-
-        // 3. Centralized Remote Configuration Editor
-        root.addView(sectionHeader("Central Remote Config (All Clients)"));
-        remoteSyncCheckBox = new CheckBox(this);
-        remoteSyncCheckBox.setText("Enable Remote Prefs Sync (televip_prefs)");
-        remoteSyncCheckBox.setEnabled(false);
-        remoteSyncCheckBox.setOnCheckedChangeListener((buttonView, isChecked) -> {
+        remoteSyncSwitch.setOnCheckedChangeListener((buttonView, isChecked) -> {
             if (updatingRemoteUi) return;
             toggleRemoteSync(isChecked);
         });
-        root.addView(remoteSyncCheckBox);
 
-        remoteConfigContainer = new LinearLayout(this);
-        remoteConfigContainer.setOrientation(LinearLayout.VERTICAL);
-        remoteConfigContainer.setPadding(dp(4), dp(6), dp(4), dp(6));
-        buildRemoteFeatureSwitches();
-        root.addView(remoteConfigContainer);
-
-        applyReloadButton = new Button(this);
-        applyReloadButton.setText("Apply Config & Hot Reload All");
-        applyReloadButton.setEnabled(false);
         applyReloadButton.setOnClickListener(v -> {
             touchRemoteUpdatedAt();
             hotReloadAll();
         });
-        root.addView(applyReloadButton);
 
-        // 4. Backup & Restore (SAF JSON)
-        root.addView(sectionHeader("Config Backup & Restore (JSON)"));
-        LinearLayout backupRow = new LinearLayout(this);
-        backupRow.setOrientation(LinearLayout.HORIZONTAL);
-        backupRow.setPadding(0, dp(6), 0, dp(6));
-
-        exportConfigButton = new Button(this);
-        exportConfigButton.setText("Export JSON");
-        exportConfigButton.setEnabled(false);
         exportConfigButton.setOnClickListener(v -> {
             String ts = new SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(new Date());
             exportLauncher.launch("televipx_backup_" + ts + ".json");
         });
-        backupRow.addView(exportConfigButton);
+        importConfigButton.setOnClickListener(v ->
+                importLauncher.launch(new String[]{"application/json", "text/plain", "*/*"}));
 
-        importConfigButton = new Button(this);
-        importConfigButton.setText("Import JSON");
-        importConfigButton.setEnabled(false);
-        importConfigButton.setOnClickListener(v -> importLauncher.launch(new String[]{"application/json", "text/plain", "*/*"}));
-        backupRow.addView(importConfigButton, marginStartParams(8));
-
-        root.addView(backupRow);
-
-        // 5. DexKit Cache Manager
-        root.addView(sectionHeader("DexKit Cache Manager (R8 Clients)"));
-        dexKitStatusView = monoTextView();
-        root.addView(dexKitStatusView);
-
-        resetDexKitButton = new Button(this);
-        resetDexKitButton.setText("Reset DexKit Cache & Hot Reload");
-        resetDexKitButton.setEnabled(false);
         resetDexKitButton.setOnClickListener(v -> requestDexKitCacheReset());
-        LinearLayout.LayoutParams dkLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        dkLp.topMargin = dp(6);
-        root.addView(resetDexKitButton, dkLp);
-
-        // 6. Scope section
-        root.addView(sectionHeader("Active Scope"));
-        scopeInfoView = monoTextView();
-        root.addView(scopeInfoView);
-
-        // 7. Credits / Fork notice
-        root.addView(sectionHeader("Credits & About"));
-        TextView creditsView = monoTextView();
-        creditsView.setText("TeleVip X is a fork of the discontinued original project:\n"
-                + "TeleVip-LSPosed by @mustafa1dev\n"
-                + "https://github.com/mustafa1dev/TeleVip-LSPosed\n\n"
-                + "Partially based on Re-Telegram (Sakion-Team).");
-        creditsView.setPadding(0, 0, 0, dp(16));
-        root.addView(creditsView);
-
-        scrollView.addView(root);
-        setContentView(scrollView);
     }
 
     private void buildRemoteFeatureSwitches() {
         remoteConfigContainer.removeAllViews();
         remoteFeatureSwitches.clear();
-        for (String[] spec : REMOTE_FEATURE_SPECS) {
-            final String key = spec[0];
-            final String label = spec[1];
-            Switch sw = new Switch(this);
-            sw.setText(label);
-            sw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-            sw.setPadding(0, dp(6), 0, dp(6));
+        for (FeatureSpec spec : REMOTE_FEATURE_SPECS) {
+            final String key = spec.key;
+            MaterialSwitch sw = new MaterialSwitch(this);
+            sw.setText(spec.labelRes);
+            sw.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            sw.setPadding(0, dp(4), 0, dp(4));
             sw.setEnabled(false);
             sw.setOnCheckedChangeListener((buttonView, isChecked) -> {
                 if (updatingRemoteUi) return;
@@ -285,9 +269,10 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
         targetsContainer.removeAllViews();
 
         if (service == null) {
-            frameworkInfoView.setText("Service: Not connected\nEnable TeleVip X in a libxposed API 102+ framework (e.g. Vector / LSPosed 102+).");
-            scopeInfoView.setText("(unavailable)");
-            dexKitStatusView.setText("Connect to XposedService to manage DexKit cache.");
+            healthBadgeView.setText(R.string.health_disconnected);
+            frameworkInfoView.setText(R.string.service_not_connected);
+            scopeInfoView.setText(R.string.scope_unavailable);
+            dexKitStatusView.setText(R.string.dexkit_connect_hint);
             reloadAllButton.setEnabled(false);
             applyReloadButton.setEnabled(false);
             exportConfigButton.setEnabled(false);
@@ -305,16 +290,18 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
             if ((props & XposedService.PROP_CAP_SYSTEM) != 0) caps.add("SYSTEM");
             if ((props & XposedService.PROP_RT_API_PROTECTION) != 0) caps.add("API_PROTECTION");
 
-            StringBuilder fw = new StringBuilder();
-            fw.append("Framework: ").append(service.getFrameworkName()).append('\n');
-            fw.append("Version:   ").append(service.getFrameworkVersion())
-                    .append(" (").append(service.getFrameworkVersionCode()).append(")\n");
-            fw.append("API Level: ").append(api).append(api >= XposedService.API_102 ? " (Hot Reload Ready)" : " (Legacy)").append('\n');
-            fw.append("Caps:      ").append(caps.isEmpty() ? "NONE" : String.join(", ", caps));
-            frameworkInfoView.setText(fw.toString());
+            frameworkInfoView.setText(getString(
+                    R.string.fw_info_format,
+                    service.getFrameworkName(),
+                    service.getFrameworkVersion(),
+                    service.getFrameworkVersionCode(),
+                    api,
+                    getString(api >= XposedService.API_102 ? R.string.fw_api_ready : R.string.fw_api_legacy),
+                    caps.isEmpty() ? getString(R.string.fw_caps_none) : String.join(", ", caps)
+            ));
 
             List<String> scope = service.getScope();
-            scopeInfoView.setText(scope.isEmpty() ? "(no scoped apps)" : String.join("\n", scope));
+            scopeInfoView.setText(scope.isEmpty() ? getString(R.string.scope_empty) : String.join("\n", scope));
 
             boolean hasRemote = (props & XposedService.PROP_CAP_REMOTE) != 0;
             SharedPreferences remote = null;
@@ -333,21 +320,23 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
                 long lastReset = remote.getLong(ConfigPreferences.KEY_DEXKIT_RESET_REQUESTED, 0L);
                 String resetText = lastReset > 0L
                         ? new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(new Date(lastReset))
-                        : "never";
-                dexKitStatusView.setText("Last DexKit cache reset request: " + resetText
-                        + "\nTriggering a reset forces R8 Telegram clients to rebuild their DexKit symbol cache.");
+                        : getString(R.string.dexkit_never);
+                dexKitStatusView.setText(getString(R.string.dexkit_last_reset, resetText));
             } else {
-                dexKitStatusView.setText("Remote preferences unavailable — DexKit cache reset requires PROP_CAP_REMOTE.");
+                dexKitStatusView.setText(R.string.dexkit_remote_unavailable);
             }
 
             if (api >= XposedService.API_102) {
                 List<HookedTarget> targets = service.getRunningTargets();
                 boolean hasTargets = !targets.isEmpty();
+                healthBadgeView.setText(hasTargets
+                        ? getString(R.string.health_ok_targets, targets.size())
+                        : getString(R.string.health_connected_idle));
                 reloadAllButton.setEnabled(hasTargets);
                 applyReloadButton.setEnabled(hasTargets && remote != null);
                 if (!hasTargets) {
                     TextView empty = monoTextView();
-                    empty.setText("No running hooked Telegram processes.");
+                    empty.setText(R.string.targets_empty);
                     targetsContainer.addView(empty);
                 } else {
                     for (HookedTarget target : targets) {
@@ -355,14 +344,15 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
                     }
                 }
             } else {
+                healthBadgeView.setText(getString(R.string.health_legacy_api, api));
                 reloadAllButton.setEnabled(false);
                 applyReloadButton.setEnabled(false);
                 TextView unsupported = monoTextView();
-                unsupported.setText("Framework API " + api + " does not support getRunningTargets / hotReloadModule (requires API 102).");
+                unsupported.setText(getString(R.string.targets_api_unsupported, api));
                 targetsContainer.addView(unsupported);
             }
         } catch (Throwable t) {
-            frameworkInfoView.setText("Service error: " + t.getMessage());
+            frameworkInfoView.setText(getString(R.string.service_error, String.valueOf(t.getMessage())));
             reloadAllButton.setEnabled(false);
             applyReloadButton.setEnabled(false);
         }
@@ -371,11 +361,11 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
     private void setRemoteSwitchesEnabled(boolean enabled, @Nullable SharedPreferences remote) {
         updatingRemoteUi = true;
         try {
-            remoteSyncCheckBox.setEnabled(enabled);
-            remoteSyncCheckBox.setChecked(enabled && remote != null
+            remoteSyncSwitch.setEnabled(enabled);
+            remoteSyncSwitch.setChecked(enabled && remote != null
                     && remote.getBoolean(ConfigPreferences.KEY_REMOTE_SYNC_ENABLED, false));
-            for (Map.Entry<String, Switch> entry : remoteFeatureSwitches.entrySet()) {
-                Switch sw = entry.getValue();
+            for (Map.Entry<String, MaterialSwitch> entry : remoteFeatureSwitches.entrySet()) {
+                MaterialSwitch sw = entry.getValue();
                 sw.setEnabled(enabled);
                 sw.setChecked(enabled && remote != null && remote.getBoolean(entry.getKey(), false));
             }
@@ -394,7 +384,8 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
                     .putLong(ConfigPreferences.KEY_REMOTE_UPDATED_AT, System.currentTimeMillis())
                     .apply();
         } catch (Throwable t) {
-            Toast.makeText(this, "Failed to save " + key + ": " + t.getMessage(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.toast_save_failed, key, String.valueOf(t.getMessage())),
+                    Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -415,11 +406,12 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
             remote.edit()
                     .putLong(ConfigPreferences.KEY_DEXKIT_RESET_REQUESTED, System.currentTimeMillis())
                     .apply();
-            Toast.makeText(this, "DexKit cache reset requested — reloading targets", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.toast_dexkit_requested, Toast.LENGTH_SHORT).show();
             renderService(service);
             hotReloadAll();
         } catch (Throwable t) {
-            Toast.makeText(this, "DexKit reset failed: " + t.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.toast_dexkit_failed, String.valueOf(t.getMessage())),
+                    Toast.LENGTH_LONG).show();
         }
     }
 
@@ -427,7 +419,7 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
         if (uri == null) return;
         XposedService service = XposedServiceManager.getService();
         if (service == null) {
-            Toast.makeText(this, "XposedService not connected", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.toast_service_not_connected, Toast.LENGTH_SHORT).show();
             return;
         }
         try {
@@ -438,9 +430,10 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
                 os.write(json.getBytes(StandardCharsets.UTF_8));
                 os.flush();
             }
-            Toast.makeText(this, "Config exported successfully", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.toast_export_success, Toast.LENGTH_SHORT).show();
         } catch (Throwable t) {
-            Toast.makeText(this, "Export failed: " + t.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.toast_export_failed, String.valueOf(t.getMessage())),
+                    Toast.LENGTH_LONG).show();
         }
     }
 
@@ -448,7 +441,7 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
         if (uri == null) return;
         XposedService service = XposedServiceManager.getService();
         if (service == null) {
-            Toast.makeText(this, "XposedService not connected", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.toast_service_not_connected, Toast.LENGTH_SHORT).show();
             return;
         }
         try {
@@ -465,10 +458,11 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
             }
             SharedPreferences remote = service.getRemotePreferences(ConfigPreferences.REMOTE_PREFS_GROUP);
             int imported = ConfigBackupManager.importFromJson(json, remote);
-            Toast.makeText(this, "Imported " + imported + " settings", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.toast_import_success, imported), Toast.LENGTH_LONG).show();
             renderService(service);
         } catch (Throwable t) {
-            Toast.makeText(this, "Import failed: " + t.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.toast_import_failed, String.valueOf(t.getMessage())),
+                    Toast.LENGTH_LONG).show();
         }
     }
 
@@ -479,16 +473,19 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
         row.setPadding(0, dp(6), 0, dp(6));
 
         TextView info = monoTextView();
-        info.setText(target.getProcessName()
-                + "\npid=" + target.getPid()
-                + " uid=" + target.getUid()
-                + " state=" + target.getState()
-                + " ver=" + target.getLoadedVersionCode());
+        info.setText(getString(
+                R.string.target_info_format,
+                target.getProcessName(),
+                target.getPid(),
+                target.getUid(),
+                String.valueOf(target.getState()),
+                target.getLoadedVersionCode()
+        ));
         LinearLayout.LayoutParams infoLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         row.addView(info, infoLp);
 
-        Button btn = new Button(this);
-        btn.setText("Reload");
+        MaterialButton btn = new MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle);
+        btn.setText(R.string.btn_reload);
         btn.setOnClickListener(v -> triggerHotReload(service, target));
         row.addView(btn);
 
@@ -504,12 +501,32 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
                     .putBoolean(ConfigPreferences.KEY_REMOTE_SYNC_ENABLED, enabled)
                     .putLong(ConfigPreferences.KEY_REMOTE_UPDATED_AT, System.currentTimeMillis())
                     .apply();
-            Toast.makeText(this, "Remote Prefs Sync: " + (enabled ? "ON" : "OFF"), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, enabled ? R.string.toast_remote_sync_on : R.string.toast_remote_sync_off,
+                    Toast.LENGTH_SHORT).show();
         } catch (Throwable t) {
-            Toast.makeText(this, "Remote Prefs unavailable: " + t.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.toast_remote_unavailable, String.valueOf(t.getMessage())),
+                    Toast.LENGTH_LONG).show();
             updatingRemoteUi = true;
-            remoteSyncCheckBox.setChecked(!enabled);
+            remoteSyncSwitch.setChecked(!enabled);
             updatingRemoteUi = false;
+        }
+    }
+
+    private void copyGitHubBugReport() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("### TeleVip X Bug Report\n\n");
+        sb.append("**Describe the issue:**\n<!-- What happened and how to reproduce? -->\n\n");
+        sb.append("<details>\n<summary>Companion Diagnostics (PII-Sanitized)</summary>\n\n```text\n");
+        sb.append("Android: ").append(android.os.Build.VERSION.RELEASE)
+                .append(" (SDK ").append(android.os.Build.VERSION.SDK_INT).append(")\n");
+        sb.append("Health: ").append(healthBadgeView.getText()).append("\n");
+        sb.append(frameworkInfoView.getText()).append("\n\n");
+        sb.append("=== Active Scope ===\n");
+        sb.append(scopeInfoView.getText()).append("\n```\n</details>\n");
+        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        if (cm != null) {
+            cm.setPrimaryClip(ClipData.newPlainText("TeleVip X Bug Report", sb.toString()));
+            Toast.makeText(this, R.string.toast_bugreport_copied, Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -522,7 +539,7 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
         ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (cm != null) {
             cm.setPrimaryClip(ClipData.newPlainText("TeleVip X Status", sb.toString()));
-            Toast.makeText(this, "Status copied to clipboard", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.toast_status_copied, Toast.LENGTH_SHORT).show();
         }
     }
 
@@ -535,7 +552,8 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
                 triggerHotReload(service, target);
             }
         } catch (Throwable t) {
-            Toast.makeText(this, "Error: " + t.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.toast_generic_error, String.valueOf(t.getMessage())),
+                    Toast.LENGTH_LONG).show();
         }
     }
 
@@ -555,24 +573,9 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
                 }
             }));
         } catch (Throwable t) {
-            Toast.makeText(this, "Hot reload failed: " + t.getMessage(), Toast.LENGTH_LONG).show();
+            Toast.makeText(this, getString(R.string.toast_hot_reload_failed, String.valueOf(t.getMessage())),
+                    Toast.LENGTH_LONG).show();
         }
-    }
-
-    private LinearLayout.LayoutParams marginStartParams(int dpVal) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMarginStart(dp(dpVal));
-        return lp;
-    }
-
-    private TextView sectionHeader(String text) {
-        TextView tv = new TextView(this);
-        tv.setText(text);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
-        tv.setTypeface(Typeface.DEFAULT_BOLD);
-        tv.setPadding(0, dp(14), 0, dp(6));
-        return tv;
     }
 
     private TextView monoTextView() {

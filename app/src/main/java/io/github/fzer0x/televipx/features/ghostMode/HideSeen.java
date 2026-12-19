@@ -96,9 +96,28 @@ public class HideSeen {
         }
     }
 
+    public static boolean isReadMessageContentsRequest(Object object) {
+        if (object == null) return false;
+        if (!ClientManager.isTgnetObfuscated()) {
+            String className = object.getClass().getName();
+            return className.contains("TL_messages_readMessageContents")
+                    || className.contains("TL_channels_readMessageContents");
+        } else {
+            Class<?> objectClass = object.getClass();
+            return objectClass.equals(ClassLoad.getClass(
+                    Obfuscate.getClassName(ClassNames.TL_MESSAGES_READ_MESSAGE_CONTENTS)))
+                    || objectClass.equals(ClassLoad.getClass(
+                    Obfuscate.getClassName(ClassNames.TL_CHANNELS_READ_MESSAGE_CONTENTS)));
+        }
+    }
+
     public static boolean isReadMessageRequest(Object object) {
-        boolean privateHide = ConfigManager.hideSeenPrivateChat.isEnable();
-        boolean channelHide = ConfigManager.hideSeenChannel.isEnable();
+        return isReadMessageRequest(object, false);
+    }
+
+    public static boolean isReadMessageRequest(Object object, boolean forceAll) {
+        boolean privateHide = forceAll || (ConfigManager.hideSeenPrivateChat != null && ConfigManager.hideSeenPrivateChat.isEnable());
+        boolean channelHide = forceAll || (ConfigManager.hideSeenChannel != null && ConfigManager.hideSeenChannel.isEnable());
 
         boolean readHistory;
         boolean readDiscussion;
@@ -202,6 +221,36 @@ public class HideSeen {
             }
         } catch (Throwable e) {
             Logger.e(e);
+        }
+    }
+
+    /**
+     * Explicitly marks a single dialog as read on Telegram's server, bypassing Ghost Mode
+     * via {@link #registerInternalReadRequest(Object)} without disabling Ghost Mode globally.
+     */
+    public static void markDialogReadNow(long dialogId, Runnable onSuccess, Runnable onFailure) {
+        if (dialogId == 0L) {
+            if (onFailure != null) AndroidUtilities.runOnUIThread(onFailure);
+            return;
+        }
+        try {
+            TLRPC.InputPeer peer = MessagesController.getMessagesController().getInputPeer(dialogId);
+            if (peer == null || peer.getInputPeer() == null) {
+                if (onFailure != null) AndroidUtilities.runOnUIThread(onFailure);
+                return;
+            }
+            MessagesStorage messagesStorage = MessagesStorage.getMessagesStorage();
+            getDialogMaxMessageId(messagesStorage, dialogId, maxId -> {
+                if (maxId > 0) {
+                    markReadOnServer(maxId, peer);
+                    if (onSuccess != null) onSuccess.run();
+                } else {
+                    if (onFailure != null) onFailure.run();
+                }
+            });
+        } catch (Throwable e) {
+            Logger.e(e);
+            if (onFailure != null) AndroidUtilities.runOnUIThread(onFailure);
         }
     }
 

@@ -24,6 +24,7 @@ import io.github.fzer0x.televipx.features.media.VoiceToMusicHook;
 import io.github.fzer0x.televipx.features.messages.MessageTimeModifier;
 import io.github.fzer0x.televipx.features.messages.ShowDeletedMessages;
 import io.github.fzer0x.televipx.features.otherFeatures.AlwaysSaveMedia;
+import io.github.fzer0x.televipx.features.otherFeatures.ConfirmActions;
 import io.github.fzer0x.televipx.features.otherFeatures.CopyNameHook;
 import io.github.fzer0x.televipx.features.otherFeatures.EditOnlineTextView;
 import io.github.fzer0x.televipx.features.otherFeatures.FeatureInitializer;
@@ -45,12 +46,15 @@ public class ConfigManager {
     public static ConfigItem hideSeenPrivateChat;
     public static ConfigItem hideSeenChannel;
     public static ConfigItem hideSeen;
+    public static ConfigItem hideReadMessageContents;
     public static ConfigItem markReadAfterSend;
     public static ConfigItem hideTyping;
     public static ConfigItem hideStoryView;
     public static ConfigItem hidePhone;
     public static ConfigItem hideOnline;
+    public static ConfigItem ghostSchedule;
     public static ConfigItem ghostExceptions;
+    public static ConfigItem perChatProfiles;
     public static ConfigItem onlineInfo;
 
     public static ConfigItem shadows;
@@ -65,6 +69,9 @@ public class ConfigManager {
     public static ConfigItem deletedMarkerStyle;
     public static ConfigItem showMessageId;
     public static ConfigItem saveEditsHistory;
+    public static ConfigItem editsHistoryRetention;
+    public static ConfigItem clearEditsHistory;
+    public static ConfigItem keywordFilter;
 
     // Connections
     public static ConfigItem connections;
@@ -95,6 +102,8 @@ public class ConfigManager {
     public static ConfigItem disableNumberRounding;
     public static ConfigItem hideUpdateApp;
     public static ConfigItem fixTLError;
+    public static ConfigItem confirmCalls;
+    public static ConfigItem configPresets;
 
     // Button
     public static ConfigItem btnModuleStatus;
@@ -124,6 +133,9 @@ public class ConfigManager {
         hideSeen = new ConfigItem(ConfigItem.EXPANDABLE_SWITCH, Keys.HideSeen, childrenHideSeen);
         items.add(hideSeen);
 
+        hideReadMessageContents = new ConfigItem(ConfigItem.SWITCH, Keys.HideReadMessageContents, ConfigPreferences.getBoolean(Keys.HideReadMessageContents), GhostMode::syncState);
+        items.add(hideReadMessageContents);
+
         markReadAfterSend = new ConfigItem(ConfigItem.SWITCH, Keys.MarkReadAfterSend, ConfigPreferences.getBoolean(Keys.MarkReadAfterSend), GhostMode::syncState);
         items.add(markReadAfterSend);
 
@@ -142,8 +154,14 @@ public class ConfigManager {
         });
         items.add(hideOnline);
 
+        ghostSchedule = new ConfigItem(ConfigItem.TEXT, Keys.GhostSchedule);
+        items.add(ghostSchedule);
+
         ghostExceptions = new ConfigItem(ConfigItem.TEXT, Keys.GhostExceptions);
         items.add(ghostExceptions);
+
+        perChatProfiles = new ConfigItem(ConfigItem.TEXT, Keys.PerChatProfiles);
+        items.add(perChatProfiles);
 
         onlineInfo = new ConfigItem(ConfigItem.INFO, Keys.OfflineVisibilityInfo);
         items.add(onlineInfo);
@@ -177,6 +195,15 @@ public class ConfigManager {
 
         saveEditsHistory = new ConfigItem(ConfigItem.SWITCH, Keys.SaveEditsHistory, ConfigPreferences.getBoolean(Keys.SaveEditsHistory), SaveEditsHistory::syncState);
         items.add(saveEditsHistory);
+
+        editsHistoryRetention = new ConfigItem(ConfigItem.TEXT, Keys.EditsHistoryRetention);
+        items.add(editsHistoryRetention);
+
+        clearEditsHistory = new ConfigItem(ConfigItem.TEXT, Keys.ClearEditsHistory);
+        items.add(clearEditsHistory);
+
+        keywordFilter = new ConfigItem(ConfigItem.TEXT, Keys.KeywordFilter);
+        items.add(keywordFilter);
 
         items.add(shadows);
 
@@ -250,6 +277,12 @@ public class ConfigManager {
         telegramPremium = new ConfigItem(ConfigItem.SWITCH, Keys.TelegramPremium, ConfigPreferences.getBoolean(Keys.TelegramPremium), TelePremium::syncState);
         items.add(telegramPremium);
 
+        confirmCalls = new ConfigItem(ConfigItem.SWITCH, Keys.ConfirmCalls, ConfigPreferences.getBoolean(Keys.ConfirmCalls), ConfirmActions::syncState);
+        items.add(confirmCalls);
+
+        configPresets = new ConfigItem(ConfigItem.TEXT, Keys.ConfigPresets);
+        items.add(configPresets);
+
         if (!ClientManager.is(ClientManager.Client.Telegraph)) {
             disableNumberRounding = new ConfigItem(ConfigItem.SWITCH, Keys.DisableNumberRounding, "5.3K -> 5300", ConfigPreferences.getBoolean(Keys.DisableNumberRounding), DisableNumberRounding::syncState);
             hideUpdateApp = new ConfigItem(ConfigItem.SWITCH, Keys.HideUpdateApp, true, ConfigPreferences.getBoolean(Keys.HideUpdateApp), HideUpdateApp::syncState);
@@ -308,8 +341,9 @@ public class ConfigManager {
             }
             AlwaysSaveMedia.init();
 
-            // Activate shared hooks if any Per-Chat Privacy Profile forces them on
-            if (io.github.fzer0x.televipx.features.privacy.PerChatPrivacyManager.hasAnyForcedGhost()) {
+            // Activate shared hooks if any Per-Chat Privacy Profile or Ghost Schedule forces them on
+            if (io.github.fzer0x.televipx.features.privacy.PerChatPrivacyManager.hasAnyForcedGhost()
+                    || io.github.fzer0x.televipx.features.ghostMode.GhostSchedule.isEnabled()) {
                 GhostMode.syncState();
             }
             if (io.github.fzer0x.televipx.features.privacy.PerChatPrivacyManager.hasAnyForcedAntiDelete()) {
@@ -319,6 +353,9 @@ public class ConfigManager {
                 io.github.fzer0x.televipx.virtuals.ui.SecretMediaViewer.syncState();
             }
 
+            if (io.github.fzer0x.televipx.features.messages.KeywordFilter.hasActiveRules()) {
+                MessageTimeModifier.syncState();
+            }
             if (ClientManager.is(ClientManager.Client.Telegraph)) Telegraph.removeAd();
 
         } catch (Throwable e) {
@@ -328,6 +365,7 @@ public class ConfigManager {
 
     public static boolean isGhostMode(){
         return hideSeen.isEnable() ||
+                (hideReadMessageContents != null && hideReadMessageContents.isEnable()) ||
                 hideStoryView.isEnable() ||
                 hideTyping.isEnable() ||
                 hideOnline.isEnable() ||

@@ -32,7 +32,8 @@ public class MessageTimeModifier implements FeatureModule {
 
     public static boolean shouldBeActive() {
         return (ConfigManager.showMessageId != null && ConfigManager.showMessageId.isEnable())
-                || (ConfigManager.showDeletedMessages != null && ConfigManager.showDeletedMessages.isEnable());
+                || (ConfigManager.showDeletedMessages != null && ConfigManager.showDeletedMessages.isEnable())
+                || KeywordFilter.hasActiveRules();
     }
 
     public static void syncState() {
@@ -102,7 +103,9 @@ public class MessageTimeModifier implements FeatureModule {
                 ConfigManager.showDeletedMessages != null &&
                         ConfigManager.showDeletedMessages.isEnable();
 
-        if (!id && !deleted)
+        boolean keywordActive = KeywordFilter.hasActiveRules();
+
+        if (!id && !deleted && !keywordActive)
             return;
 
         try {
@@ -114,11 +117,24 @@ public class MessageTimeModifier implements FeatureModule {
                 return;
 
             String prefix = null;
-            boolean redColor = false;
+            int badgeColor = 0;
 
             if (id && message.getId() != 0) {
                 prefix = "ID " + message.getId();
+            }
 
+            if (keywordActive) {
+                long dialogId = 0L;
+                try {
+                    dialogId = msg.getDialogId();
+                } catch (Throwable ignored) {}
+                if (dialogId < 0L) {
+                    String body = message.getMessage();
+                    if (KeywordFilter.matches(body)) {
+                        prefix = "[" + Translator.get(Keys.KeywordFilteredBadge) + "]";
+                        badgeColor = Color.rgb(230, 145, 0);
+                    }
+                }
             }
 
             if (deleted && (message.getFlags() & ShowDeletedMessages.FLAG_DELETED) != 0) {
@@ -135,11 +151,20 @@ public class MessageTimeModifier implements FeatureModule {
                         prefix = Translator.get(Keys.Deleted);
                         break;
                 }
-                redColor = true;
+                long dialogId = 0L;
+                try {
+                    dialogId = msg.getDialogId();
+                } catch (Throwable ignored) {}
+                long delTs = ShowDeletedMessages.getDeletedTimestamp(dialogId, message.getId());
+                String delTime = ShowDeletedMessages.formatDeletedTime(delTs);
+                if (delTime != null) {
+                    prefix = prefix + " " + delTime;
+                }
+                badgeColor = Color.rgb(255, 0, 0);
             }
 
             if (prefix != null)
-                prependTime(cellObject, prefix, redColor);
+                prependTime(cellObject, prefix, badgeColor);
 
         } catch (Throwable e) {
             Logger.e(e);
@@ -154,7 +179,7 @@ public class MessageTimeModifier implements FeatureModule {
             return null;
     }
 
-    private static void prependTime(Object object, String value, boolean red) {
+    private static void prependTime(Object object, String value, int color) {
         ChatMessageCell cell = new ChatMessageCell(object);
         SpannableStringBuilder time = convertToStringBuilder(cell.getCurrentTimeString());
 
@@ -163,8 +188,8 @@ public class MessageTimeModifier implements FeatureModule {
 
         SpannableStringBuilder spannableStringBuilder = new SpannableStringBuilder(value);
 
-        if (red)
-            spannableStringBuilder.setSpan(new ForegroundColorSpan(Color.rgb(255, 0, 0)), 0, spannableStringBuilder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (color != 0)
+            spannableStringBuilder.setSpan(new ForegroundColorSpan(color), 0, spannableStringBuilder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         spannableStringBuilder.append(" ");
 
         time.insert(0, spannableStringBuilder);

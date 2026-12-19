@@ -1,8 +1,13 @@
 package io.github.fzer0x.televipx.settings.ui;
 
 import android.content.Context;
+import android.graphics.drawable.GradientDrawable;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.LinearLayout;
 
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -79,6 +84,43 @@ public class SettingsActivity {
             int marginH = AndroidUtilities.dp(12);
             cardParams.setMargins(marginH, AndroidUtilities.dp(12), marginH, AndroidUtilities.dp(10));
             layout.addView(headerCard, cardParams);
+
+            // 2b. Live Search Bar for quick feature filtering
+            SettingsAdapter.setSearchQuery("");
+            EditText searchInput = new EditText(context);
+            searchInput.setHint(Translator.get(Keys.SearchSettingsHint));
+            searchInput.setSingleLine(true);
+            searchInput.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
+            searchInput.setTextColor(ThemeColors.getTextColor());
+            searchInput.setHintTextColor(ThemeColors.getTextGrayColor());
+            int padH = AndroidUtilities.dp(14);
+            int padV = AndroidUtilities.dp(10);
+            searchInput.setPadding(padH, padV, padH, padV);
+            GradientDrawable searchBg = new GradientDrawable();
+            searchBg.setColor(ThemeColors.getCardBackgroundColor());
+            searchBg.setCornerRadius(AndroidUtilities.dp(12));
+            searchInput.setBackground(searchBg);
+            searchInput.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+                @Override
+                public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    SettingsAdapter.setSearchQuery(s != null ? s.toString() : "");
+                    if (listView != null && listView.getAdapter() != null) {
+                        listView.getAdapter().notifyDataSetChanged();
+                    }
+                }
+
+                @Override
+                public void afterTextChanged(Editable s) {}
+            });
+            LinearLayout.LayoutParams searchParams = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+            );
+            searchParams.setMargins(marginH, 0, marginH, AndroidUtilities.dp(10));
+            layout.addView(searchInput, searchParams);
 
             // 3. Grouped Rounded-Card RecyclerListView (unified module RecyclerView — no DEX injection)
             listView = new RecyclerListView(context);
