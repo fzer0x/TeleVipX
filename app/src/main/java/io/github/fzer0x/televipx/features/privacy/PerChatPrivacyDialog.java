@@ -75,28 +75,28 @@ public final class PerChatPrivacyDialog {
             root.addView(sectionLabel(context, "Ghost Mode (Seen / Typing)"));
             RadioGroup ghostGroup = new RadioGroup(context);
             ghostGroup.setOrientation(LinearLayout.VERTICAL);
-            RadioButton ghostInherit = radio(context, "Inherit global setting", 100);
-            RadioButton ghostForceOn = radio(context, "Force Ghost ON for this chat", 101);
-            RadioButton ghostExempt = radio(context, "Exempt this chat (Ghost OFF)", 102);
+            RadioButton ghostInherit = radio(context, "Inherit global setting");
+            RadioButton ghostForceOn = radio(context, "Force Ghost ON for this chat");
+            RadioButton ghostExempt = radio(context, "Exempt this chat (Ghost OFF)");
             ghostGroup.addView(ghostInherit);
             ghostGroup.addView(ghostForceOn);
             ghostGroup.addView(ghostExempt);
-            ghostGroup.check(current.ghostPolicy == PerChatPrivacyManager.Policy.FORCE_ON ? 101
-                    : (current.ghostPolicy == PerChatPrivacyManager.Policy.FORCE_OFF ? 102 : 100));
+            ghostGroup.check(current.ghostPolicy == PerChatPrivacyManager.Policy.FORCE_ON ? ghostForceOn.getId()
+                    : (current.ghostPolicy == PerChatPrivacyManager.Policy.FORCE_OFF ? ghostExempt.getId() : ghostInherit.getId()));
             root.addView(ghostGroup);
 
             // Anti-Delete section
             root.addView(sectionLabel(context, "Anti-Delete (Show Deleted Messages)"));
             RadioGroup delGroup = new RadioGroup(context);
             delGroup.setOrientation(LinearLayout.VERTICAL);
-            RadioButton delInherit = radio(context, "Inherit global setting", 200);
-            RadioButton delForceOn = radio(context, "Always keep deleted messages", 201);
-            RadioButton delForceOff = radio(context, "Disable Anti-Delete here", 202);
+            RadioButton delInherit = radio(context, "Inherit global setting");
+            RadioButton delForceOn = radio(context, "Always keep deleted messages");
+            RadioButton delForceOff = radio(context, "Disable Anti-Delete here");
             delGroup.addView(delInherit);
             delGroup.addView(delForceOn);
             delGroup.addView(delForceOff);
-            delGroup.check(current.antiDeletePolicy == PerChatPrivacyManager.Policy.FORCE_ON ? 201
-                    : (current.antiDeletePolicy == PerChatPrivacyManager.Policy.FORCE_OFF ? 202 : 200));
+            delGroup.check(current.antiDeletePolicy == PerChatPrivacyManager.Policy.FORCE_ON ? delForceOn.getId()
+                    : (current.antiDeletePolicy == PerChatPrivacyManager.Policy.FORCE_OFF ? delForceOff.getId() : delInherit.getId()));
             root.addView(delGroup);
 
             // Secret / TTL Media Auto-Save
@@ -113,15 +113,15 @@ public final class PerChatPrivacyDialog {
             dialog.setView(scroll);
 
             dialog.setPositiveButton(Translator.get(Keys.Done), AlertDialog.click(() -> {
-                PerChatPrivacyManager.Policy gPolicy = ghostGroup.getCheckedRadioButtonId() == 101
+                PerChatPrivacyManager.Policy gPolicy = ghostForceOn.isChecked()
                         ? PerChatPrivacyManager.Policy.FORCE_ON
-                        : (ghostGroup.getCheckedRadioButtonId() == 102
+                        : (ghostExempt.isChecked()
                         ? PerChatPrivacyManager.Policy.FORCE_OFF
                         : PerChatPrivacyManager.Policy.INHERIT);
 
-                PerChatPrivacyManager.Policy dPolicy = delGroup.getCheckedRadioButtonId() == 201
+                PerChatPrivacyManager.Policy dPolicy = delForceOn.isChecked()
                         ? PerChatPrivacyManager.Policy.FORCE_ON
-                        : (delGroup.getCheckedRadioButtonId() == 202
+                        : (delForceOff.isChecked()
                         ? PerChatPrivacyManager.Policy.FORCE_OFF
                         : PerChatPrivacyManager.Policy.INHERIT);
 
@@ -340,9 +340,9 @@ public final class PerChatPrivacyDialog {
         return tv;
     }
 
-    private static RadioButton radio(Context ctx, String text, int id) {
+    private static RadioButton radio(Context ctx, String text) {
         RadioButton rb = new RadioButton(ctx);
-        rb.setId(id);
+        rb.setId(View.generateViewId());
         rb.setText(text);
         rb.setTextColor(ThemeColors.getTextColor());
         rb.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14);
