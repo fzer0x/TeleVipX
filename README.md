@@ -6,7 +6,7 @@
 
 <p>
   <a href="https://github.com/fzer0x/TeleVipX/releases">
-    <img src="https://img.shields.io/badge/v1.1.1-2AABEE?style=flat-square&logo=github&logoColor=white" alt="Version v1.1.1" />
+    <img src="https://img.shields.io/badge/v1.1.2-2AABEE?style=flat-square&logo=github&logoColor=white" alt="Version v1.1.2" />
   </a>
   <a href="https://github.com/fzer0x/TeleVipX/actions/workflows/ci.yml">
     <img src="https://img.shields.io/github/actions/workflow/status/fzer0x/TeleVipX/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="Android CI" />
