@@ -56,7 +56,7 @@ public class TLRPC {
         }
 
         public Message() {
-            this.message = ReflectHelper.newInstance(ClassLoad.getClass(ClassNames.MESSAGE));
+            this.message = ReflectHelper.newInstanceOrAllocate(ClassLoad.getClass(ClassNames.MESSAGE));
         }
 
         //get
@@ -183,7 +183,7 @@ public class TLRPC {
 
         public TL_messages_affectedMessages()
         {
-            this.instance = ReflectHelper.newInstance(ClassLoad.getClass(ClassNames.TL_MESSAGES_AFFECTED));
+            this.instance = ReflectHelper.newInstanceOrAllocate(ClassLoad.getClass(ClassNames.TL_MESSAGES_AFFECTED));
         }
         public TL_messages_affectedMessages(Object instance)
         {
@@ -216,7 +216,7 @@ public class TLRPC {
 
         public TL_channels_readHistory()
         {
-            this.instance = ReflectHelper.newInstance(ClassLoad.getClass(ClassNames.TL_CHANNELS_READ_HISTORY));
+            this.instance = ReflectHelper.newInstanceOrAllocate(ClassLoad.getClass(ClassNames.TL_CHANNELS_READ_HISTORY));
         }
         public TL_channels_readHistory(Object instance)
         {
@@ -241,7 +241,7 @@ public class TLRPC {
 
         public TL_messages_readHistory()
         {
-            this.instance = ReflectHelper.newInstance(ClassLoad.getClass(ClassNames.TL_MESSAGES_READ_HISTORY));
+            this.instance = ReflectHelper.newInstanceOrAllocate(ClassLoad.getClass(ClassNames.TL_MESSAGES_READ_HISTORY));
         }
 
         public TL_messages_readHistory(Object instance)

@@ -45,7 +45,7 @@ import io.github.fzer0x.televipx.xposed.ReflectHelper;
  */
 public class TelegramDexKitResolver {
 
-    private static final int SCHEMA_VERSION = 10;
+    private static final int SCHEMA_VERSION = 11;
     private static final String CACHE_FILE_NAME = "televip_dexkit_mapping.json";
 
     public static ClientObfuscationData resolve(ClassLoader classLoader, String fallbackAssetName) {
@@ -1105,7 +1105,7 @@ public class TelegramDexKitResolver {
             }
         }
 
-        // 25. MessageObject#isSecret, isSecretMedia, canForwardMessage
+        // 25. MessageObject#isSecret, isSecretMedia, canForwardMessage, getDialogIdMsg, getDialogId
         if (msgObjCls != null) {
             for (MethodData m : bridge.findMethod(FindMethod.create().matcher(
                     MethodMatcher.create().declaredClass(msgObjCls).paramCount(0).returnType("boolean")
@@ -1128,6 +1128,77 @@ public class TelegramDexKitResolver {
                 } else if (readsNoFwd && !methods.containsKey("MessageObject#canForwardMessage")) {
                     methods.put("MessageObject#canForwardMessage", m.getName());
                 }
+            }
+
+            // MessageObject#getDialogId(TLRPC$Message):long (mapped as getDialogIdMsg)
+            String getDialogIdMsgName = null;
+            for (MethodData m : bridge.findMethod(FindMethod.create().matcher(
+                    MethodMatcher.create().declaredClass(msgObjCls)
+                            .modifiers(Modifier.STATIC)
+                            .paramTypes("org.telegram.tgnet.TLRPC$Message")
+                            .returnType("long")
+            ))) {
+                boolean readsDialogId = false;
+                boolean readsPeerId = false;
+                for (UsingFieldData uf : m.getUsingFields()) {
+                    String fn = uf.getField().getName();
+                    if ("dialog_id".equals(fn)) readsDialogId = true;
+                    else if ("peer_id".equals(fn)) readsPeerId = true;
+                }
+                if (readsDialogId && readsPeerId) {
+                    getDialogIdMsgName = m.getName();
+                    methods.put("MessageObject#getDialogIdMsg", getDialogIdMsgName);
+                    break;
+                }
+            }
+
+            // MessageObject#getDialogId():long (0-arg instance method delegating to getDialogIdMsg)
+            if (getDialogIdMsgName != null) {
+                for (MethodData m : bridge.findMethod(FindMethod.create().matcher(
+                        MethodMatcher.create().declaredClass(msgObjCls)
+                                .paramCount(0)
+                                .returnType("long")
+                ))) {
+                    if (Modifier.isStatic(m.getModifiers())) continue;
+                    for (MethodData inv : m.getInvokes()) {
+                        if (inv.getClassName().equals(msgObjCls) && inv.getName().equals(getDialogIdMsgName)) {
+                            methods.put("MessageObject#getDialogId", m.getName());
+                            break;
+                        }
+                    }
+                    if (methods.containsKey("MessageObject#getDialogId")) break;
+                }
+            }
+        }
+
+        // 25b. ChatActivity#headerItem (most-referenced ActionBarMenuItem field on ChatActivity)
+        String abMenuItemClsForChat = classes.get("org.telegram.ui.ActionBar.ActionBarMenuItem");
+        if (chatCls != null && abMenuItemClsForChat != null) {
+            Map<String, Integer> fieldMethodCounts = new HashMap<>();
+            for (MethodData m : bridge.findMethod(FindMethod.create().matcher(
+                    MethodMatcher.create().declaredClass(chatCls)
+            ))) {
+                java.util.Set<String> seenInMethod = new java.util.HashSet<>();
+                for (UsingFieldData uf : m.getUsingFields()) {
+                    FieldData fd = uf.getField();
+                    if (fd.getClassName().equals(chatCls) && fd.getTypeName().equals(abMenuItemClsForChat)) {
+                        if (seenInMethod.add(fd.getName())) {
+                            Integer prev = fieldMethodCounts.get(fd.getName());
+                            fieldMethodCounts.put(fd.getName(), prev != null ? prev + 1 : 1);
+                        }
+                    }
+                }
+            }
+            String bestHeaderField = null;
+            int bestCount = 0;
+            for (Map.Entry<String, Integer> entry : fieldMethodCounts.entrySet()) {
+                if (entry.getValue() > bestCount) {
+                    bestCount = entry.getValue();
+                    bestHeaderField = entry.getKey();
+                }
+            }
+            if (bestHeaderField != null) {
+                fields.put("ChatActivity#headerItem", bestHeaderField);
             }
         }
 

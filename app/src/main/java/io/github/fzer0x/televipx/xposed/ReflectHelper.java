@@ -238,6 +238,33 @@ public final class ReflectHelper {
         return invokeConstructor(ctor, args);
     }
 
+    /**
+     * Instantiates {@code clazz} via its no-arg constructor, falling back to
+     * {@code sun.misc.Unsafe.allocateInstance} when R8 has inlined and stripped
+     * {@code <init>()} from a subclass (e.g. R8-shrunk {@code TLObject} subclasses).
+     */
+    @NonNull
+    public static Object newInstanceOrAllocate(@NonNull Class<?> clazz) {
+        try {
+            return newInstance(clazz);
+        } catch (NoSuchMethodError e) {
+            try {
+                Class<?> unsafeClass = Class.forName("sun.misc.Unsafe");
+                Field theUnsafe = unsafeClass.getDeclaredField("theUnsafe");
+                theUnsafe.setAccessible(true);
+                Object unsafe = theUnsafe.get(null);
+                Method allocateInstance = unsafeClass.getMethod("allocateInstance", Class.class);
+                Object allocated = allocateInstance.invoke(unsafe, clazz);
+                if (allocated != null) {
+                    return allocated;
+                }
+            } catch (Throwable ignored) {
+                // Fall through and rethrow original NoSuchMethodError
+            }
+            throw e;
+        }
+    }
+
     @Nullable
     private static Object invokeMethod(@NonNull Method method, @Nullable Object receiver, Object[] args) {
         try {

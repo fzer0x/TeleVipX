@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.1.2
+
+### Fixed
+- **Telegram 13.5.0+ R8 / DexKit Runtime Fixes (`TelegramDexKitResolver` schema v11):**
+  - **`SaveEditsHistory` (`MessageObject#getDialogIdMsg` / `getDialogId`):** added dynamic DexKit resolution for `MessageObject.getDialogId(TLRPC$Message)` and `MessageObject.getDialogId()`, fixing `NoSuchMethodError` on R8-obfuscated Telegram builds (e.g. `h27#B0`).
+  - **`ChatHook` (`ChatActivity#headerItem`):** added dynamic DexKit resolution for `ChatActivity#headerItem` (selecting the primary `ActionBarMenuItem` field referenced across `ChatActivity`) plus a runtime `ActionBarMenuItem` type guard in `ChatActivity.getHeaderItem()`, preventing `NoSuchMethodError` when stale fallback field names point to unrelated fields (e.g. a `Drawable`).
+  - **`HideSeen` / `GhostMode` (`TL_messages_affectedMessages` R8-stripped `<init>()`):** added `ReflectHelper.newInstanceOrAllocate()` with a `sun.misc.Unsafe.allocateInstance` fallback for `TLObject` subclasses whose no-arg `<init>()` was inlined and stripped by R8 (fixing `NoSuchMethodError: pyc#<init>[]` in `HideSeen.sendFakeReadResponse`).
+
 ## v1.1.1
 
 ### Fixed

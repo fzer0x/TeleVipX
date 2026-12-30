@@ -26,7 +26,18 @@ public class ChatActivity {
     }
 
     public ActionBarMenuItem getHeaderItem(){
-        return new ActionBarMenuItem(ReflectHelper.getObjectField(chatActivity, Obfuscate.getFieldName("ChatActivity", "headerItem")));
+        Object item = ReflectHelper.getObjectField(chatActivity, Obfuscate.getFieldName("ChatActivity", "headerItem"));
+        if (item != null) {
+            Class<?> abMenuItemCls = io.github.fzer0x.televipx.Class.ClassLoad.getClass(
+                    "org.telegram.ui.ActionBar.ActionBarMenuItem",
+                    io.github.fzer0x.televipx.utils.Utils.classLoader,
+                    false
+            );
+            if (abMenuItemCls != null && !abMenuItemCls.isInstance(item)) {
+                return new ActionBarMenuItem(null);
+            }
+        }
+        return new ActionBarMenuItem(item);
     }
     public View getPinnedMessageView(){
         return (View) ReflectHelper.getObjectField(chatActivity, Obfuscate.getFieldName("ChatActivity", "pinnedMessageView"));
