@@ -13,7 +13,7 @@
   </a>
   <img src="https://img.shields.io/badge/Android-8.1%E2%80%9316-10B981?style=flat-square&logo=android&logoColor=white" alt="Android 8.1 to 16" />
   <img src="https://img.shields.io/badge/LibXposed-API%20102-6366F1?style=flat-square&logo=kotlin&logoColor=white" alt="LibXposed API 102" />
-  <img src="https://img.shields.io/badge/DexKit-R8%20v10-8B5CF6?style=flat-square&logo=androidstudio&logoColor=white" alt="R8 and DexKit v10" />
+  <img src="https://img.shields.io/badge/DexKit-R8%20v10-8B5CF6?style=flat-square&logo=androidstudio&logoColor=white" alt="R8 and DexKit v11" />
   <img src="https://img.shields.io/badge/Clients-21%2B-0EA5E9?style=flat-square&logo=telegram&logoColor=white" alt="21+ Supported Telegram Clients" />
   <a href="./LICENSE">
     <img src="https://img.shields.io/badge/License-GPL--3.0-F59E0B?style=flat-square&logo=gnu&logoColor=white" alt="GPL-3.0 License" />
