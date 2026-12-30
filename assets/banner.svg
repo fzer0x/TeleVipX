@@ -1,0 +1,237 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="TeleVip X — Next-Generation Telegram Xposed Module">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070B16"/>
+      <stop offset="50%" stop-color="#0C1326"/>
+      <stop offset="100%" stop-color="#13102C"/>
+    </linearGradient>
+
+    <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#2AABEE" stop-opacity="0.75"/>
+      <stop offset="50%" stop-color="#6366F1" stop-opacity="0.5"/>
+      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0.8"/>
+    </linearGradient>
+
+    <linearGradient id="iconTileGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#29B6F6"/>
+      <stop offset="48%" stop-color="#2AABEE"/>
+      <stop offset="100%" stop-color="#6C5CE7"/>
+    </linearGradient>
+
+    <linearGradient id="xAccentGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="55%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#A855F7"/>
+    </linearGradient>
+
+    <linearGradient id="shimmerGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#2AABEE" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#38BDF8" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#7C5CFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="waveLineGrad" gradientUnits="userSpaceOnUse" x1="0" y1="336" x2="1200" y2="336">
+      <stop offset="0%" stop-color="#2AABEE" stop-opacity="0"/>
+      <stop offset="25%" stop-color="#2AABEE" stop-opacity="0.85"/>
+      <stop offset="75%" stop-color="#8B5CF6" stop-opacity="0.85"/>
+      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0"/>
+    </linearGradient>
+
+    <radialGradient id="orbCyan" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2AABEE" stop-opacity="0.32"/>
+      <stop offset="60%" stop-color="#2AABEE" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#2AABEE" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="orbViolet" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#7C5CFF" stop-opacity="0.30"/>
+      <stop offset="60%" stop-color="#7C5CFF" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#7C5CFF" stop-opacity="0"/>
+    </radialGradient>
+
+    <pattern id="dotGrid" width="28" height="28" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1.1" fill="#94A3B8" fill-opacity="0.18"/>
+    </pattern>
+
+    <filter id="glowSoft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="ghostShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="8" stdDeviation="6" flood-color="#0B1B3B" flood-opacity="0.38"/>
+    </filter>
+
+    <clipPath id="cardClip">
+      <rect x="2" y="2" width="1196" height="356" rx="24"/>
+    </clipPath>
+
+    <style>
+      .sans { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: 'JetBrains Mono', 'Fira Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+      .orb-left { animation: breatheLeft 7s ease-in-out infinite; transform-origin: 210px 180px; }
+      .orb-right { animation: breatheRight 8.5s ease-in-out infinite; transform-origin: 980px 150px; }
+      .ghost-float { animation: floatGhost 3.6s ease-in-out infinite; }
+      .ghost-eyes { animation: blinkEyes 5.2s ease-in-out infinite; transform-origin: 175px 175px; }
+      .pulse-ring-1 { animation: radarPulse 3.6s ease-out infinite; transform-origin: 175px 180px; }
+      .pulse-ring-2 { animation: radarPulse 3.6s ease-out 1.8s infinite; transform-origin: 175px 180px; }
+      .status-dot { animation: dotPulse 2s ease-in-out infinite; transform-origin: 342px 87px; }
+      .shimmer { animation: sweepShimmer 6.5s linear infinite; }
+      .wave-flow { stroke-dasharray: 220 980; animation: flowLine 4.2s linear infinite; }
+      .p1 { animation: riseParticle 6s ease-in-out infinite; }
+      .p2 { animation: riseParticle 7.5s ease-in-out 1.2s infinite; }
+      .p3 { animation: riseParticle 5.5s ease-in-out 2.4s infinite; }
+      .p4 { animation: riseParticle 8s ease-in-out 0.8s infinite; }
+      .p5 { animation: riseParticle 6.8s ease-in-out 3.1s infinite; }
+
+      @keyframes breatheLeft {
+        0%, 100% { transform: scale(1); opacity: 0.85; }
+        50% { transform: scale(1.12); opacity: 1; }
+      }
+      @keyframes breatheRight {
+        0%, 100% { transform: scale(1.06); opacity: 0.8; }
+        50% { transform: scale(0.94); opacity: 1; }
+      }
+      @keyframes floatGhost {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-9px); }
+      }
+      @keyframes blinkEyes {
+        0%, 44%, 50%, 100% { transform: scaleY(1); }
+        47% { transform: scaleY(0.12); }
+      }
+      @keyframes radarPulse {
+        0% { transform: scale(0.95); opacity: 0.55; }
+        100% { transform: scale(1.28); opacity: 0; }
+      }
+      @keyframes dotPulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.45; transform: scale(0.8); }
+      }
+      @keyframes sweepShimmer {
+        0% { transform: translateX(-450px); }
+        100% { transform: translateX(1650px); }
+      }
+      @keyframes flowLine {
+        0% { stroke-dashoffset: 1200; }
+        100% { stroke-dashoffset: 0; }
+      }
+      @keyframes riseParticle {
+        0%, 100% { transform: translateY(0px); opacity: 0.2; }
+        50% { transform: translateY(-18px); opacity: 0.85; }
+      }
+    </style>
+  </defs>
+
+  <g clip-path="url(#cardClip)">
+    <!-- Base dark gradient -->
+    <rect x="0" y="0" width="1200" height="360" fill="url(#bgGrad)"/>
+
+    <!-- Tech dot grid -->
+    <rect x="0" y="0" width="1200" height="360" fill="url(#dotGrid)"/>
+
+    <!-- Ambient breathing aurora orbs -->
+    <circle class="orb-left" cx="210" cy="180" r="240" fill="url(#orbCyan)"/>
+    <circle class="orb-right" cx="980" cy="150" r="260" fill="url(#orbViolet)"/>
+
+    <!-- Subtle sweeping light beam -->
+    <rect class="shimmer" x="0" y="0" width="320" height="360" fill="url(#shimmerGrad)" transform="skewX(-22)"/>
+
+    <!-- Floating ambient particles -->
+    <circle class="p1" cx="420" cy="52" r="2.2" fill="#38BDF8"/>
+    <circle class="p2" cx="760" cy="44" r="2.6" fill="#818CF8"/>
+    <circle class="p3" cx="1080" cy="86" r="2.2" fill="#A855F7"/>
+    <circle class="p4" cx="1125" cy="260" r="2.8" fill="#38BDF8"/>
+    <circle class="p5" cx="620" cy="318" r="2.0" fill="#6366F1"/>
+
+    <!-- Expanding radar rings behind icon -->
+    <rect class="pulse-ring-1" x="85" y="90" width="180" height="180" rx="44" fill="none" stroke="#38BDF8" stroke-width="1.5"/>
+    <rect class="pulse-ring-2" x="85" y="90" width="180" height="180" rx="44" fill="none" stroke="#818CF8" stroke-width="1.5"/>
+
+    <!-- Iconic TeleVip X App Tile -->
+    <rect x="85" y="90" width="180" height="180" rx="44" fill="url(#iconTileGrad)" filter="url(#glowSoft)"/>
+    <rect x="85" y="90" width="180" height="180" rx="44" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="1.5"/>
+
+    <!-- Levitating Ghost Silhouette (matches televipx_group_icon.jpg) -->
+    <g class="ghost-float" filter="url(#ghostShadow)">
+      <path d="M 175 130
+               C 146 130 128 150 128 179
+               L 128 220
+               C 128 226 135 229 140 225
+               C 146 220 152 220 158 226
+               C 166 234 184 234 192 226
+               C 198 220 204 220 210 225
+               C 215 229 222 226 222 220
+               L 222 179
+               C 222 150 204 130 175 130 Z"
+            fill="#FFFFFF"/>
+      <g class="ghost-eyes">
+        <circle cx="158" cy="175" r="8.8" fill="#2A84B8"/>
+        <circle cx="192" cy="175" r="8.8" fill="#3B7CC4"/>
+      </g>
+    </g>
+
+    <!-- Live Status Pill -->
+    <rect x="322" y="70" width="530" height="34" rx="17" fill="#0F172A" fill-opacity="0.82" stroke="#38BDF8" stroke-opacity="0.35" stroke-width="1"/>
+    <circle class="status-dot" cx="342" cy="87" r="5" fill="#10B981"/>
+    <text x="357" y="91.5" class="mono" font-size="12.5" font-weight="600" fill="#CBD5E1" letter-spacing="0.8">
+      v1.1.1  •  LIBXPOSED API 102  •  TELEGRAM 13.5.0+ R8 READY
+    </text>
+
+    <!-- Hero Title -->
+    <text x="320" y="176" class="sans" font-size="76" font-weight="800" fill="#F8FAFC" letter-spacing="-1.5">
+      TeleVip <tspan fill="url(#xAccentGrad)" filter="url(#glowSoft)">X</tspan>
+    </text>
+
+    <!-- Subtitle -->
+    <text x="322" y="216" class="sans" font-size="20.5" font-weight="400" fill="#94A3B8">
+      Next-Generation Telegram Privacy, Ghost Mode &amp; Power-User Xposed Module
+    </text>
+
+    <!-- Feature Glass Pills with Crisp Vector Icons -->
+    <g transform="translate(322, 244)">
+      <!-- Pill 1: Ghost Mode + Schedule -->
+      <rect x="0" y="0" width="206" height="38" rx="12" fill="#1E293B" fill-opacity="0.65" stroke="#38BDF8" stroke-opacity="0.4" stroke-width="1"/>
+      <g transform="translate(15, 10) scale(0.75)">
+        <path d="M12 2C7.58 2 4 5.58 4 10v10c0 .83.95 1.3 1.6.8l1.9-1.42c.5-.38 1.2-.38 1.7 0l1.95 1.46c.5.38 1.2.38 1.7 0l1.95-1.46c.5-.38 1.2-.38 1.7 0l1.9 1.42c.65.5 1.6.03 1.6-.8V10c0-4.42-3.58-8-8-8z" fill="#38BDF8"/>
+        <circle cx="9.2" cy="10.5" r="1.5" fill="#0F172A"/>
+        <circle cx="14.8" cy="10.5" r="1.5" fill="#0F172A"/>
+      </g>
+      <text x="41" y="24" class="sans" font-size="13.5" font-weight="600" fill="#E2E8F0">Ghost Mode + Schedule</text>
+
+      <!-- Pill 2: Per-Chat Privacy -->
+      <rect x="220" y="0" width="174" height="38" rx="12" fill="#1E293B" fill-opacity="0.65" stroke="#6366F1" stroke-opacity="0.45" stroke-width="1"/>
+      <g transform="translate(235, 10) scale(0.75)">
+        <path d="M12 2L4 5v6.09c0 5.05 3.41 9.76 8 10.91 4.59-1.15 8-5.86 8-10.91V5l-8-3z" fill="none" stroke="#818CF8" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M9 12l2 2 4-4" fill="none" stroke="#818CF8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </g>
+      <text x="261" y="24" class="sans" font-size="13.5" font-weight="600" fill="#E2E8F0">Per-Chat Privacy</text>
+
+      <!-- Pill 3: R8 / DexKit v10 -->
+      <rect x="408" y="0" width="166" height="38" rx="12" fill="#1E293B" fill-opacity="0.65" stroke="#A855F7" stroke-opacity="0.45" stroke-width="1"/>
+      <g transform="translate(423, 10) scale(0.75)">
+        <polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="none" stroke="#C084FC" stroke-width="2.2" stroke-linejoin="round"/>
+        <circle cx="12" cy="12" r="2.8" fill="#C084FC"/>
+      </g>
+      <text x="449" y="24" class="sans" font-size="13.5" font-weight="600" fill="#E2E8F0">R8 / DexKit v10</text>
+
+      <!-- Pill 4: Atomic Hot Reload -->
+      <rect x="588" y="0" width="184" height="38" rx="12" fill="#1E293B" fill-opacity="0.65" stroke="#10B981" stroke-opacity="0.45" stroke-width="1"/>
+      <g transform="translate(603, 10) scale(0.75)">
+        <polygon points="13,2 4,14 11,14 10,22 20,10 13,10" fill="#34D399"/>
+      </g>
+      <text x="628" y="24" class="sans" font-size="13.5" font-weight="600" fill="#E2E8F0">Atomic Hot Reload</text>
+    </g>
+
+    <!-- Bottom glowing signal line -->
+    <line x1="0" y1="336" x2="1200" y2="336" stroke="#1E293B" stroke-width="1.5"/>
+    <line class="wave-flow" x1="0" y1="336" x2="1200" y2="336" stroke="url(#waveLineGrad)" stroke-width="2.5" stroke-linecap="round"/>
+  </g>
+
+  <!-- Crisp Outer Border -->
+  <rect x="2" y="2" width="1196" height="356" rx="24" fill="none" stroke="url(#borderGrad)" stroke-width="1.5"/>
+</svg>
