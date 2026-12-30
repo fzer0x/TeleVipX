@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.1.1
+
+### Fixed
+- **Full Telegram 13.5.0+ R8 / DexKit Compatibility (`TelegramDexKitResolver` schema v10):**
+  - **Obfuscated `tgnet` / `TLRPC` Resolution:** automatically resolves R8-obfuscated `TLRPC$User`, `TLRPC$UserFull`, `TLRPC$Chat`, `TLRPC$Peer`, `TLRPC$messages_Messages`, `TLRPC$InputPeer`, `TLRPC$InputChannel`, and 22 MTProto request/update classes (via unobfuscated TL field signatures and unique 32-bit `serializeToStream` constructor IDs).
+  - **Dynamic `tgnet` Obfuscation Detection (`ClientManager.isTgnetObfuscated`):** detects R8-obfuscated `tgnet` at runtime (cached per `ClassLoader`) instead of only for Nekogram/Cherrygram.
+  - **`TLMethod` Signature Compatibility (`GhostMode` & `ShowDeletedMessages`):** automatically detects `org.telegram.tgnet.TLMethod` vs. `TLObject` parameters for `ConnectionsManager#sendRequestInternal` and `MessagesController#deleteMessages` via `ReflectHelper.findMethodExactIfExists`.
+  - **Complete Dynamic Resolution of Missing/Stale Symbols:** added DexKit/reflection resolvers for `AndroidUtilities#isTabletInternal`, `FileLoadOperation` (`updateParams` + write-only chunk/request fields), `ChatActivity$ChatMessageCellDelegate#didPressImage`, `ChatActivity#processSelectedOption` / `hasSelectedNoforwardsMessage`, `ProfileActivity#updateProfileData` / `createActionBarMenu`, `PhotoViewer#setIsAboutToSwitchToIndex`, `ActionBarMenuItem`, `SimpleTextView`, `Browser#openUrl`, `LaunchActivity#frameLayout`, `ChatMessageCell#currentTimeString`, `MessageObject#isSecret` / `isSecretMedia` / `canForwardMessage`, `MessagesStorage#database`, `StoriesController`, `VoIPHelper`, and `MessagesController#dialogMessage` / `dialogMessagesByIds` (fixing `ShowDeletedMessages` `ConcurrentHashMap#f` crash).
+  - **Fixed `DispatchQueue` Misresolution:** prevents `Utilities.<clinit>` lookup from matching `java.util.regex.Pattern`.
+- **TeleVip X Menu Theme Inversion (White-on-White Text in Dark Mode):** `TelegramDexKitResolver` now dynamically resolves `Theme#isCurrentThemeDark` (`ThemeInfo#isDark()` without negation) instead of falling back to `isCurrentThemeDay()`.
+- **First-Launch DexKit Race Condition (`ObfuscationManager.current`):** `attemptedLoad` is now set in `finally` after `load(type)` completes so `LaunchActivity#onCreate` waits for an in-flight `prewarmAsync()` DexKit scan instead of receiving `null`.
+- **DexKit Cache Reset & Hot Reload Error (`ModuleStatusActivity`):** `hotReloadAll()` now skips `DETACHED` / `UNLOADED` and `system_server` (`android`) targets so resetting the DexKit cache no longer triggers `"No attached entry ... can accept a hot reload"` errors.
+- **Stale Menu Listener Cache & Resilient Hooks (`FeatureInitializer`, `FeatureStateManager`, `PreventMedia`, `ConfirmActions`, `ProfileActivity`):** validates cached `ChatOnItemClick`/`ProfileOnItemClick` classes against `ActionBarMenuOnItemClick` before hooking, updates stale `ProfileOnItemClick` entries, guards optional `ChatActivity` secret-media hooks, adds `BaseFragment` `Bundle` fallback for `ProfileActivity.getUserId()`/`getChatId()`, and supports obfuscated `VoIPHelper#startCall` in `ConfirmActions`.
+
 ## v1.1.0
 
 ### Added

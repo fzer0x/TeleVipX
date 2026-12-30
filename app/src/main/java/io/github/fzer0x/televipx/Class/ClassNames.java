@@ -80,4 +80,8 @@ public class ClassNames {
     public static final String TL_MESSAGES_SEND_SCREENSHOT_NOTIFICATION = "org.telegram.tgnet.TLRPC$TL_messages_sendScreenshotNotification";
     public static final String SECRET_CHAT_HELPER = "org.telegram.messenger.SecretChatHelper";
     public static final String LONG_SPARES_ARRAY = "androidx.collection.LongSparseArray";
+    public static final String TL_METHOD = "org.telegram.tgnet.TLMethod";
+    public static final String TLRPC_USER_FULL = "org.telegram.tgnet.TLRPC$UserFull";
+    public static final String TLRPC_PEER = "org.telegram.tgnet.TLRPC$Peer";
+    public static final String VOIP_HELPER = "org.telegram.ui.Components.voip.VoIPHelper";
    }

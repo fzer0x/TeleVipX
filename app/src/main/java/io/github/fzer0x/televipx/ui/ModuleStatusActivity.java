@@ -549,12 +549,23 @@ public class ModuleStatusActivity extends AppCompatActivity implements XposedSer
         try {
             List<HookedTarget> targets = service.getRunningTargets();
             for (HookedTarget target : targets) {
+                if (!isReloadableTarget(target)) continue;
                 triggerHotReload(service, target);
             }
         } catch (Throwable t) {
             Toast.makeText(this, getString(R.string.toast_generic_error, String.valueOf(t.getMessage())),
                     Toast.LENGTH_LONG).show();
         }
+    }
+
+    private boolean isReloadableTarget(HookedTarget target) {
+        if (target == null) return false;
+        String proc = target.getProcessName();
+        if ("android".equals(proc) || "system".equals(proc) || "system_server".equals(proc)) {
+            return false;
+        }
+        String state = String.valueOf(target.getState());
+        return !"DETACHED".equalsIgnoreCase(state) && !"UNLOADED".equalsIgnoreCase(state);
     }
 
     private void triggerHotReload(XposedService service, HookedTarget target) {

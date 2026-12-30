@@ -54,19 +54,27 @@ public class PreventMedia implements FeatureModule {
             if (!isEnable) {
                 isEnable = true;
 
-                if (ClassLoad.getClass(ClassNames.CHAT_ACTIVITY) != null) {
-                    HMethod.hookMethod(ClassLoad.getClass(ClassNames.CHAT_ACTIVITY), Obfuscate.getMethodName("ChatActivity", "sendSecretMessageRead"), ArgsResolver.merge("sendSecretMessageRead", new Class[]{ClassLoad.getClass(ClassNames.MESSAGE_OBJECT), boolean.class}, new BaseMethodHook("media:ChatActivity#sendSecretMessageRead") {
-                        @Override
-                        protected void beforeMethod(MethodHookParam param) {
-                            if (ConfigManager.preventMedia.isEnable()) param.setResult(null);
-                        }
-                    }));
-                    HMethod.hookMethod(ClassLoad.getClass(ClassNames.CHAT_ACTIVITY), Obfuscate.getMethodName("ChatActivity", "sendSecretMediaDelete"), ArgsResolver.merge("sendSecretMediaDelete", new Class[]{ClassLoad.getClass(ClassNames.MESSAGE_OBJECT)}, new BaseMethodHook("media:ChatActivity#sendSecretMediaDelete") {
-                        @Override
-                        protected void beforeMethod(MethodHookParam param) {
-                            if (ConfigManager.preventMedia.isEnable()) param.setResult(null);
-                        }
-                    }));
+                Class<?> chatActivityClass = ClassLoad.getClass(ClassNames.CHAT_ACTIVITY);
+                Class<?> msgObjClass = ClassLoad.getClass(ClassNames.MESSAGE_OBJECT);
+                if (chatActivityClass != null && msgObjClass != null) {
+                    String readMethod = Obfuscate.getMethodName("ChatActivity", "sendSecretMessageRead");
+                    if (ReflectHelper.findMethodExactIfExists(chatActivityClass, readMethod, msgObjClass, boolean.class) != null) {
+                        HMethod.hookMethod(chatActivityClass, readMethod, ArgsResolver.merge("sendSecretMessageRead", new Class[]{msgObjClass, boolean.class}, new BaseMethodHook("media:ChatActivity#sendSecretMessageRead") {
+                            @Override
+                            protected void beforeMethod(MethodHookParam param) {
+                                if (ConfigManager.preventMedia.isEnable()) param.setResult(null);
+                            }
+                        }));
+                    }
+                    String deleteMethod = Obfuscate.getMethodName("ChatActivity", "sendSecretMediaDelete");
+                    if (ReflectHelper.findMethodExactIfExists(chatActivityClass, deleteMethod, msgObjClass) != null) {
+                        HMethod.hookMethod(chatActivityClass, deleteMethod, ArgsResolver.merge("sendSecretMediaDelete", new Class[]{msgObjClass}, new BaseMethodHook("media:ChatActivity#sendSecretMediaDelete") {
+                            @Override
+                            protected void beforeMethod(MethodHookParam param) {
+                                if (ConfigManager.preventMedia.isEnable()) param.setResult(null);
+                            }
+                        }));
+                    }
                 }
 
                 if (ClassLoad.getClass(ClassNames.SECRET_MEDIA_VIEWER) != null) {

@@ -19,11 +19,22 @@ public class FeatureInitializer {
     public static void init() {
 
         try {
+            Class<?> menuClickBase = ClassLoad.getClass(ClassNames.ACTION_BAR_MENU_ON_ITEM_CLICK, Utils.classLoader, false);
             if (FeatureStateManager.isChatEnabled()) {
-                ChatHook.init(FeatureStateManager.getChatClass());
+                String cachedChat = FeatureStateManager.getChatClass();
+                if (isValidMenuClickListener(cachedChat, menuClickBase)) {
+                    ChatHook.init(cachedChat);
+                } else {
+                    FeatureStateManager.clearChat();
+                }
             }
             if (FeatureStateManager.isProfileEnabled()) {
-                ProfileHook.init(FeatureStateManager.getProfileClass());
+                String cachedProfile = FeatureStateManager.getProfileClass();
+                if (isValidMenuClickListener(cachedProfile, menuClickBase)) {
+                    ProfileHook.init(cachedProfile);
+                } else {
+                    FeatureStateManager.clearProfile();
+                }
             }
 
             // Always hook ActionBar#setActionBarMenuOnItemClick so any newly discovered or updated
@@ -60,8 +71,10 @@ public class FeatureInitializer {
                                 ChatHook.init(name);
                             }
 
-                            if (isProfile && !FeatureStateManager.isProfileEnabled()) {
-                                FeatureStateManager.saveProfile(name);
+                            if (isProfile) {
+                                if (!name.equals(FeatureStateManager.getProfileClass())) {
+                                    FeatureStateManager.saveProfile(name);
+                                }
                                 ProfileHook.init(name);
                             }
                         }
@@ -70,6 +83,17 @@ public class FeatureInitializer {
         } catch (Throwable t) {
             Logger.e(t);
         }
+    }
+
+    private static boolean isValidMenuClickListener(String className, Class<?> menuClickBase) {
+        if (className == null || className.isEmpty()) return false;
+        Class<?> cls = ReflectHelper.findClassIfExists(className, Utils.classLoader);
+        if (cls == null) return false;
+        if (menuClickBase != null && !menuClickBase.isAssignableFrom(cls)) {
+            return false;
+        }
+        String onItemClick = Obfuscate.getMethodName("ActionBar$ActionBarMenuOnItemClick", "onItemClick");
+        return ReflectHelper.findMethodExactIfExists(cls, onItemClick, int.class) != null;
     }
 
     private static Object findOuterFragment(Object clickListener, Class<?> chatCls, Class<?> profileCls) {

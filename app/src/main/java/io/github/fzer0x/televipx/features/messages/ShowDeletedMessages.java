@@ -322,18 +322,30 @@ public class ShowDeletedMessages implements FeatureModule {
                                     }
                                 }));
 
+                Class<?> mcClass = ClassLoad.getClass(ClassNames.MESSAGES_CONTROLLER);
+                String delMsgMethod = Obfuscate.getMethodName("MessagesController", "deleteMessages");
+                Class<?> encChatClass = ClassLoad.getClass(ClassNames.TLRPC_ENCRYPTED_CHAT);
+                Class<?> tlMethodClass = ClassLoad.getClass(ClassNames.TL_METHOD, io.github.fzer0x.televipx.utils.Utils.classLoader, false);
+                Class<?> reqParamClass = ClassLoad.getClass(ClassNames.TL_OBJECT);
+                if (mcClass != null && tlMethodClass != null && io.github.fzer0x.televipx.xposed.ReflectHelper.findMethodExactIfExists(
+                        mcClass, delMsgMethod,
+                        java.util.ArrayList.class, java.util.ArrayList.class, encChatClass,
+                        long.class, boolean.class, int.class, boolean.class, long.class,
+                        tlMethodClass, int.class, boolean.class, int.class) != null) {
+                    reqParamClass = tlMethodClass;
+                }
                 HMethod.hookMethod(
-                        ClassLoad.getClass(ClassNames.MESSAGES_CONTROLLER),
-                        Obfuscate.getMethodName("MessagesController", "deleteMessages"),
+                        mcClass,
+                        delMsgMethod,
                         ArgsResolver.merge("deleteMessages", new Class[]{java.util.ArrayList.class,
                                         java.util.ArrayList.class,
-                                        ClassLoad.getClass(ClassNames.TLRPC_ENCRYPTED_CHAT),
+                                        encChatClass,
                                         long.class,
                                         boolean.class,
                                         int.class,
                                         boolean.class,
                                         long.class,
-                                        ClassLoad.getClass(ClassNames.TL_OBJECT),
+                                        reqParamClass,
                                         int.class,
                                         boolean.class,
                                         int.class},

@@ -27,7 +27,6 @@ public class ConfirmActions implements FeatureModule {
     public static final ConfirmActions INSTANCE = new ConfirmActions();
     public static volatile boolean isEnable = false;
 
-    private static final String VOIP_HELPER_CLASS = "org.telegram.ui.Components.voip.VoIPHelper";
     private static final ThreadLocal<Boolean> bypassCallConfirm = new ThreadLocal<>();
 
     public static boolean shouldBeActive() {
@@ -70,18 +69,30 @@ public class ConfirmActions implements FeatureModule {
         isEnable = true;
 
         try {
-            Class<?> voipHelper = ClassLoad.getClass(VOIP_HELPER_CLASS, Utils.classLoader, false);
+            Class<?> voipHelper = ClassLoad.getClass(io.github.fzer0x.televipx.Class.ClassNames.VOIP_HELPER, Utils.classLoader, false);
             if (voipHelper == null) {
                 Logger.w("ConfirmActions: VoIPHelper class not found");
                 return;
             }
+            Class<?> tlUserClass = ClassLoad.getClass(io.github.fzer0x.televipx.Class.ClassNames.TLRPC_USER, Utils.classLoader, false);
             int hooked = 0;
             for (Method m : voipHelper.getDeclaredMethods()) {
                 if (!Modifier.isStatic(m.getModifiers())) continue;
-                if (!"startCall".equals(m.getName())) continue;
-                final Method targetMethod = m;
-                String hookId = "confirm:VoIPHelper#startCall/" + m.getParameterCount();
+                if (m.getReturnType() != void.class) continue;
                 Class<?>[] pTypes = m.getParameterTypes();
+                boolean isStartCall = "startCall".equals(m.getName());
+                if (!isStartCall && tlUserClass != null && pTypes.length >= 5) {
+                    boolean hasUser = false;
+                    boolean hasActivity = false;
+                    for (Class<?> pt : pTypes) {
+                        if (pt == tlUserClass) hasUser = true;
+                        if (pt == android.app.Activity.class) hasActivity = true;
+                    }
+                    isStartCall = hasUser && hasActivity;
+                }
+                if (!isStartCall) continue;
+                final Method targetMethod = m;
+                String hookId = "confirm:VoIPHelper#startCall/" + m.getName() + "/" + pTypes.length;
                 Object[] hookArgs = new Object[pTypes.length + 1];
                 System.arraycopy(pTypes, 0, hookArgs, 0, pTypes.length);
                 hookArgs[pTypes.length] = new BaseMethodHook(hookId) {

@@ -46,12 +46,15 @@ public class MessagesController {
         }
     }
 
+    @SuppressWarnings("unchecked")
     public SparseArray<Object> getDialogMessagesByIds() {
-        return (SparseArray<Object>) ReflectHelper.getObjectField(messagesController, Obfuscate.getFieldName("MessagesController", "dialogMessagesByIds"));
+        Object val = ReflectHelper.getObjectField(messagesController, Obfuscate.getFieldName("MessagesController", "dialogMessagesByIds"));
+        return val instanceof SparseArray ? (SparseArray<Object>) val : null;
     }
 
     public LongSparseArray getDialogMessage() {
-        return  new LongSparseArray(ReflectHelper.getObjectField(messagesController, Obfuscate.getFieldName("MessagesController", "dialogMessage")));
+        Object val = ReflectHelper.getObjectField(messagesController, Obfuscate.getFieldName("MessagesController", "dialogMessage"));
+        return val != null ? new LongSparseArray(val) : null;
     }
 
     public static SharedPreferences getGlobalMainSettings() {

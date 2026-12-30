@@ -157,6 +157,15 @@ public final class ReflectHelper {
         }
     }
 
+    @Nullable
+    public static Method findMethodExactIfExists(@NonNull Class<?> clazz, @NonNull String methodName, @NonNull Class<?>... parameterTypes) {
+        try {
+            return findMethodExact(clazz, methodName, parameterTypes);
+        } catch (NoSuchMethodError ignored) {
+            return null;
+        }
+    }
+
     @NonNull
     public static Method findMethodExact(@NonNull Class<?> clazz, @NonNull String methodName, @NonNull Class<?>... parameterTypes) {
         String key = buildSignatureKey(clazz, methodName, parameterTypes);

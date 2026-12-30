@@ -38,11 +38,19 @@ public class FeatureStateManager {
         ConfigPreferences.putString(KEY_PROFILE, className);
     }
 
-    public static void reset() {
+    public static void clearChat() {
         ConfigPreferences.remove(KEY_CHAT);
         ConfigPreferences.remove(KEY_CHAT_BOOL);
+    }
+
+    public static void clearProfile() {
         ConfigPreferences.remove(KEY_PROFILE);
         ConfigPreferences.remove(KEY_PROFILE_BOOL);
+    }
+
+    public static void reset() {
+        clearChat();
+        clearProfile();
         FeatureInitializer.init();
     }
 }

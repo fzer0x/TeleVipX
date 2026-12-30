@@ -89,13 +89,26 @@ public class ClientManager {
         return null;
     }
 
+    private static volatile ClassLoader cachedTgnetLoader;
+    private static volatile boolean cachedTgnetObfuscated;
+
     public static boolean isTgnetObfuscated() {
-
         Client client = getCurrent();
-
-        return client != null &&
-                client.isTgnetObfuscated();
-
+        if (client != null && client.isTgnetObfuscated()) {
+            return true;
+        }
+        ClassLoader cl = Utils.classLoader;
+        if (cl == null) {
+            return false;
+        }
+        if (cachedTgnetLoader == cl) {
+            return cachedTgnetObfuscated;
+        }
+        boolean obf = io.github.fzer0x.televipx.xposed.ReflectHelper.findClassIfExists(
+                "org.telegram.tgnet.TLRPC$User", cl) == null;
+        cachedTgnetObfuscated = obf;
+        cachedTgnetLoader = cl;
+        return obf;
     }
 
     public static boolean containsPackage(String pkg, ClassLoader classLoader) {

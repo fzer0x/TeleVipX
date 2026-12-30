@@ -14,11 +14,21 @@ public class ProfileActivity {
     }
 
     public long getChatId(){
-        return ReflectHelper.getLongField(profileActivity, Obfuscate.getFieldName("ProfileActivity", "chatId"));
+        try {
+            long cid = ReflectHelper.getLongField(profileActivity, Obfuscate.getFieldName("ProfileActivity", "chatId"));
+            if (cid != 0L) return cid;
+        } catch (Throwable ignored) {}
+        android.os.Bundle args = getBaseFragment().getArguments();
+        return args != null ? args.getLong("chat_id", 0L) : 0L;
     }
 
     public long getUserId(){
-        return ReflectHelper.getLongField(profileActivity, Obfuscate.getFieldName("ProfileActivity", "userId"));
+        try {
+            long uid = ReflectHelper.getLongField(profileActivity, Obfuscate.getFieldName("ProfileActivity", "userId"));
+            if (uid != 0L) return uid;
+        } catch (Throwable ignored) {}
+        android.os.Bundle args = getBaseFragment().getArguments();
+        return args != null ? args.getLong("user_id", 0L) : 0L;
     }
 
     public Object[] getNameTextView(){

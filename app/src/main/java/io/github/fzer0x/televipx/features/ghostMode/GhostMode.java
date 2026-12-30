@@ -72,8 +72,21 @@ public class GhostMode implements FeatureModule {
             }
             if (!isEnable) {
                 isEnable = true;
-                if (ClassLoad.getClass(ClassNames.CONNECTIONS_MANAGER) != null) {
-                    HMethod.hookMethod(ClassLoad.getClass(ClassNames.CONNECTIONS_MANAGER), Obfuscate.getMethodName("ConnectionsManager", "sendRequestInternal"), ArgsResolver.merge("sendRequestInternal", new Class[]{ClassLoad.getClass(ClassNames.TL_OBJECT), ClassLoad.getClass(ClassNames.REQUEST_DELEGATE), ClassLoad.getClass(ClassNames.REQUEST_DELEGATE_TIMESTAMP), ClassLoad.getClass(ClassNames.QUICK_ACK_DELEGATE), ClassLoad.getClass(ClassNames.WRITE_TO_SOCKET_DELEGATE), int.class, int.class, int.class, boolean.class, int.class}, new BaseMethodHook(XposedInterface.PRIORITY_DEFAULT, XposedInterface.ExceptionMode.PROTECTIVE, "ghost:ConnectionsManager#sendRequestInternal") {
+                Class<?> cmClass = ClassLoad.getClass(ClassNames.CONNECTIONS_MANAGER);
+                if (cmClass != null) {
+                    String sendReqMethod = Obfuscate.getMethodName("ConnectionsManager", "sendRequestInternal");
+                    Class<?> reqDelegate = ClassLoad.getClass(ClassNames.REQUEST_DELEGATE);
+                    Class<?> reqDelegateTs = ClassLoad.getClass(ClassNames.REQUEST_DELEGATE_TIMESTAMP);
+                    Class<?> quickAck = ClassLoad.getClass(ClassNames.QUICK_ACK_DELEGATE);
+                    Class<?> writeToSock = ClassLoad.getClass(ClassNames.WRITE_TO_SOCKET_DELEGATE);
+                    Class<?> tlMethodClass = ClassLoad.getClass(ClassNames.TL_METHOD, io.github.fzer0x.televipx.utils.Utils.classLoader, false);
+                    Class<?> firstParamClass = ClassLoad.getClass(ClassNames.TL_OBJECT);
+                    if (tlMethodClass != null && ReflectHelper.findMethodExactIfExists(cmClass, sendReqMethod,
+                            tlMethodClass, reqDelegate, reqDelegateTs, quickAck, writeToSock,
+                            int.class, int.class, int.class, boolean.class, int.class) != null) {
+                        firstParamClass = tlMethodClass;
+                    }
+                    HMethod.hookMethod(cmClass, sendReqMethod, ArgsResolver.merge("sendRequestInternal", new Class[]{firstParamClass, reqDelegate, reqDelegateTs, quickAck, writeToSock, int.class, int.class, int.class, boolean.class, int.class}, new BaseMethodHook(XposedInterface.PRIORITY_DEFAULT, XposedInterface.ExceptionMode.PROTECTIVE, "ghost:ConnectionsManager#sendRequestInternal") {
                         @Override
                         protected void beforeMethod(MethodHookParam param) {
                             try {

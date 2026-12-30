@@ -59,13 +59,17 @@ public class ObfuscationManager {
 
         synchronized (ObfuscationManager.class) {
             if (currentClientData != null) return currentClientData;
-            attemptedLoad = true;
+            if (attemptedLoad) return null;
 
-            ClientManager.Client type = ClientManager.getCurrent();
-            if (type == null) return null;
+            try {
+                ClientManager.Client type = ClientManager.getCurrent();
+                if (type == null) return null;
 
-            currentClientData = load(type);
-            return currentClientData;
+                currentClientData = load(type);
+                return currentClientData;
+            } finally {
+                attemptedLoad = true;
+            }
         }
     }
 

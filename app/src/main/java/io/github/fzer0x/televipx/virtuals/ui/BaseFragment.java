@@ -21,6 +21,28 @@ public class BaseFragment {
         return new UserConfig(ReflectHelper.callMethod(baseFragment, Obfuscate.getMethodName("BaseFragment", "getUserConfig")));
     }
 
+    public android.os.Bundle getArguments() {
+        if (baseFragment == null) return null;
+        try {
+            Object args = ReflectHelper.callMethod(baseFragment, "getArguments");
+            if (args instanceof android.os.Bundle) return (android.os.Bundle) args;
+        } catch (Throwable ignored) {}
+        try {
+            Class<?> cur = baseFragment.getClass();
+            while (cur != null && cur != Object.class) {
+                for (Field f : cur.getDeclaredFields()) {
+                    if (f.getType() == android.os.Bundle.class) {
+                        f.setAccessible(true);
+                        Object val = f.get(baseFragment);
+                        if (val instanceof android.os.Bundle) return (android.os.Bundle) val;
+                    }
+                }
+                cur = cur.getSuperclass();
+            }
+        } catch (Throwable ignored) {}
+        return null;
+    }
+
     public ViewGroup getActionBar() {
         if (baseFragment == null) return null;
         try {

@@ -45,7 +45,7 @@ import io.github.fzer0x.televipx.xposed.ReflectHelper;
  */
 public class TelegramDexKitResolver {
 
-    private static final int SCHEMA_VERSION = 7;
+    private static final int SCHEMA_VERSION = 10;
     private static final String CACHE_FILE_NAME = "televip_dexkit_mapping.json";
 
     public static ClientObfuscationData resolve(ClassLoader classLoader, String fallbackAssetName) {
@@ -290,6 +290,111 @@ public class TelegramDexKitResolver {
                 }
             }
         }
+
+        // TLRPC$Peer <- TLRPC$Message#from_id
+        Class<?> tlMessage = ReflectHelper.findClassIfExists("org.telegram.tgnet.TLRPC$Message", cl);
+        if (tlMessage != null) {
+            try {
+                Field fromId = tlMessage.getField("from_id");
+                classes.put("org.telegram.tgnet.TLRPC$Peer", fromId.getType().getName());
+            } catch (Throwable ignored) {}
+        }
+
+        // SimpleTextView <- ActionBar#getTitleTextView() & ActionBarMenuItem <- ActionBar#getActionMode()
+        if (abName != null) {
+            Class<?> ab = ReflectHelper.findClassIfExists(abName, cl);
+            if (ab != null) {
+                try {
+                    Method getTitle = ab.getDeclaredMethod("getTitleTextView");
+                    Class<?> stv = getTitle.getReturnType();
+                    if (stv != void.class && !stv.isPrimitive()) {
+                        classes.put("org.telegram.ui.ActionBar.SimpleTextView", stv.getName());
+                        for (Method sm : stv.getDeclaredMethods()) {
+                            Class<?>[] sp = sm.getParameterTypes();
+                            if (sm.getReturnType() == boolean.class) {
+                                if (sp.length == 1 && sp[0] == CharSequence.class) {
+                                    methods.put("SimpleTextView#setText", sm.getName());
+                                } else if (sp.length == 2 && sp[0] == CharSequence.class && sp[1] == boolean.class) {
+                                    methods.put("SimpleTextView#setText2", sm.getName());
+                                }
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {}
+
+                try {
+                    Method getActionMode = ab.getDeclaredMethod("getActionMode");
+                    Class<?> abMenu = getActionMode.getReturnType();
+                    if (abMenu != void.class && !abMenu.isPrimitive()) {
+                        Class<?> abMenuItem = null;
+                        for (Method mm : abMenu.getDeclaredMethods()) {
+                            Class<?>[] mp = mm.getParameterTypes();
+                            if (mp.length == 2 && mp[0] == int.class && mp[1] == int.class
+                                    && mm.getReturnType() != void.class && !mm.getReturnType().isPrimitive()
+                                    && !mm.getReturnType().getName().startsWith("android.")) {
+                                abMenuItem = mm.getReturnType();
+                                break;
+                            }
+                        }
+                        if (abMenuItem != null) {
+                            classes.put("org.telegram.ui.ActionBar.ActionBarMenuItem", abMenuItem.getName());
+                            for (Method im : abMenuItem.getDeclaredMethods()) {
+                                Class<?>[] ip = im.getParameterTypes();
+                                if (ip.length == 3 && ip[0] == int.class && ip[1] == int.class
+                                        && (ip[2] == CharSequence.class || ip[2] == String.class)
+                                        && im.getReturnType() != void.class && !im.getReturnType().isPrimitive()) {
+                                    if (android.view.View.class.isAssignableFrom(im.getReturnType())) {
+                                        methods.put("ActionBarMenuItem#addSubItem", im.getName());
+                                    } else {
+                                        methods.put("ActionBarMenuItem#lazilyAddSubItem", im.getName());
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } catch (Throwable ignored) {}
+            }
+        }
+
+        // LaunchActivity#frameLayout
+        Class<?> launchAct = ReflectHelper.findClassIfExists("org.telegram.ui.LaunchActivity", cl);
+        if (launchAct != null) {
+            for (Field f : launchAct.getDeclaredFields()) {
+                if (f.getType() == android.widget.FrameLayout.class) {
+                    fields.put("LaunchActivity#frameLayout", f.getName());
+                    break;
+                }
+            }
+        }
+
+        // MessagesStorage#database
+        String msName = classes.get("org.telegram.messenger.MessagesStorage");
+        if (msName != null) {
+            Class<?> ms = ReflectHelper.findClassIfExists(msName, cl);
+            if (ms != null) {
+                for (Field f : ms.getDeclaredFields()) {
+                    if (f.getType().getName().equals("org.telegram.SQLite.SQLiteDatabase")) {
+                        if (!fields.containsKey("MessagesStorage#database") || f.getName().length() <= 1) {
+                            fields.put("MessagesStorage#database", f.getName());
+                        }
+                    }
+                }
+            }
+        }
+
+        // MessageObject#messageOwner
+        String msgObjName2 = classes.get("org.telegram.messenger.MessageObject");
+        if (msgObjName2 != null) {
+            Class<?> mo = ReflectHelper.findClassIfExists(msgObjName2, cl);
+            if (mo != null) {
+                for (Field f : mo.getDeclaredFields()) {
+                    if (f.getType().getName().equals("org.telegram.tgnet.TLRPC$Message")) {
+                        fields.put("MessageObject#messageOwner", f.getName());
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     private static void putReturnType(Class<?> owner, String methodName, String logicalName, Map<String, String> classes) {
@@ -321,6 +426,15 @@ public class TelegramDexKitResolver {
         String msgObjCls = classes.get("org.telegram.messenger.MessageObject");
         String baseFragCls = classes.get("org.telegram.ui.ActionBar.BaseFragment");
 
+        // 0. Resolve R8-obfuscated tgnet TL classes (Telegram 13.5.0+)
+        resolveObfuscatedTlClasses(bridge, classes);
+
+        String tlUserCls = classes.getOrDefault("org.telegram.tgnet.TLRPC$User", "org.telegram.tgnet.TLRPC$User");
+        String tlUserFullCls = classes.getOrDefault("org.telegram.tgnet.TLRPC$UserFull", "org.telegram.tgnet.TLRPC$UserFull");
+        String tlChatCls = classes.getOrDefault("org.telegram.tgnet.TLRPC$Chat", "org.telegram.tgnet.TLRPC$Chat");
+        String tlInputChannelCls = classes.getOrDefault("org.telegram.tgnet.TLRPC$InputChannel", "org.telegram.tgnet.TLRPC$InputChannel");
+        String tlMessagesMessagesCls = classes.getOrDefault("org.telegram.tgnet.TLRPC$messages_Messages", "org.telegram.tgnet.TLRPC$messages_Messages");
+
         // 1. DispatchQueue & Utilities.stageQueue ("stageQueue")
         MethodData utilClinit = first(bridge.findMethod(FindMethod.create().matcher(
                 MethodMatcher.create().declaredClass("org.telegram.messenger.Utilities").usingStrings("stageQueue")
@@ -328,15 +442,27 @@ public class TelegramDexKitResolver {
         if (utilClinit != null) {
             for (UsingFieldData uf : utilClinit.getUsingFields()) {
                 FieldData fd = uf.getField();
-                if (fd.getClassName().equals("org.telegram.messenger.Utilities")) {
-                    classes.put("org.telegram.messenger.DispatchQueue", fd.getTypeName());
-                    fields.put("Utilities#stageQueue", fd.getName());
-                    break;
+                String tName = fd.getTypeName();
+                if (fd.getClassName().equals("org.telegram.messenger.Utilities")
+                        && !tName.startsWith("java.")
+                        && !tName.startsWith("android.")
+                        && !tName.startsWith("[")) {
+                    MethodData postRunCandidate = first(bridge.findMethod(FindMethod.create().matcher(
+                            MethodMatcher.create().declaredClass(tName)
+                                    .paramTypes("java.lang.Runnable").returnType("void")
+                                    .usingNumbers(0L)
+                    )));
+                    if (postRunCandidate != null) {
+                        classes.put("org.telegram.messenger.DispatchQueue", tName);
+                        fields.put("Utilities#stageQueue", fd.getName());
+                        methods.put("DispatchQueue#postRunnable", postRunCandidate.getName());
+                        break;
+                    }
                 }
             }
         }
         String dqCls = classes.get("org.telegram.messenger.DispatchQueue");
-        if (dqCls != null) {
+        if (dqCls != null && !methods.containsKey("DispatchQueue#postRunnable")) {
             MethodData postRun = first(bridge.findMethod(FindMethod.create().matcher(
                     MethodMatcher.create().declaredClass(dqCls).paramTypes("java.lang.Runnable").returnType("void")
                             .usingNumbers(0L)
@@ -370,12 +496,12 @@ public class TelegramDexKitResolver {
             if (getClientId != null) methods.put("UserConfig#getClientUserId", getClientId.getName());
 
             MethodData getCurUser = first(bridge.findMethod(FindMethod.create().matcher(
-                    MethodMatcher.create().declaredClass(ucCls).paramCount(0).returnType("org.telegram.tgnet.TLRPC$User")
+                    MethodMatcher.create().declaredClass(ucCls).paramCount(0).returnType(tlUserCls)
             )));
             if (getCurUser != null) methods.put("UserConfig#getCurrentUser", getCurUser.getName());
 
             MethodData setCurUser = first(bridge.findMethod(FindMethod.create().matcher(
-                    MethodMatcher.create().declaredClass(ucCls).paramTypes("org.telegram.tgnet.TLRPC$User").returnType("void")
+                    MethodMatcher.create().declaredClass(ucCls).paramTypes(tlUserCls).returnType("void")
             )));
             if (setCurUser != null) methods.put("UserConfig#setCurrentUser", setCurUser.getName());
 
@@ -386,7 +512,7 @@ public class TelegramDexKitResolver {
                     MethodMatcher.create().declaredClass(ucCls).paramCount(0).returnType("boolean")
             ))) {
                 for (UsingFieldData uf : m.getUsingFields()) {
-                    if (uf.getField().getClassName().equals("org.telegram.tgnet.TLRPC$User") && uf.getField().getName().equals("premium")) {
+                    if (uf.getField().getClassName().equals(tlUserCls) && uf.getField().getName().equals("premium")) {
                         methods.put("UserConfig#isPremium", m.getName());
                         break;
                     }
@@ -547,18 +673,26 @@ public class TelegramDexKitResolver {
             MethodData delMsg = first(bridge.findMethod(FindMethod.create().matcher(
                     MethodMatcher.create().declaredClass(mcCls).paramTypes(
                             "java.util.ArrayList", "java.util.ArrayList", "org.telegram.tgnet.TLRPC$EncryptedChat",
-                            "long", "boolean", "int", "boolean", "long", "org.telegram.tgnet.TLObject", "int", "boolean", "int"
+                            "long", "boolean", "int", "boolean", "long", "org.telegram.tgnet.TLMethod", "int", "boolean", "int"
                     ).returnType("void")
             )));
+            if (delMsg == null) {
+                delMsg = first(bridge.findMethod(FindMethod.create().matcher(
+                        MethodMatcher.create().declaredClass(mcCls).paramTypes(
+                                "java.util.ArrayList", "java.util.ArrayList", "org.telegram.tgnet.TLRPC$EncryptedChat",
+                                "long", "boolean", "int", "boolean", "long", "org.telegram.tgnet.TLObject", "int", "boolean", "int"
+                        ).returnType("void")
+                )));
+            }
             if (delMsg != null) methods.put("MessagesController#deleteMessages", delMsg.getName());
 
             MethodData noFwdChat = first(bridge.findMethod(FindMethod.create().matcher(
-                    MethodMatcher.create().declaredClass(mcCls).paramTypes("org.telegram.tgnet.TLRPC$Chat").returnType("boolean")
+                    MethodMatcher.create().declaredClass(mcCls).paramTypes(tlChatCls).returnType("boolean")
             )));
             if (noFwdChat != null) methods.put("MessagesController#isChatNoForwards", noFwdChat.getName());
 
             MethodData noFwdUser = first(bridge.findMethod(FindMethod.create().matcher(
-                    MethodMatcher.create().declaredClass(mcCls).paramTypes("org.telegram.tgnet.TLRPC$UserFull").returnType("boolean")
+                    MethodMatcher.create().declaredClass(mcCls).paramTypes(tlUserFullCls).returnType("boolean")
             )));
             if (noFwdUser != null) methods.put("MessagesController#isUserNoForwards", noFwdUser.getName());
 
@@ -574,7 +708,7 @@ public class TelegramDexKitResolver {
             if (checkPromo != null) methods.put("MessagesController#checkPromoInfoInternal", checkPromo.getName());
 
             MethodData inputChan = first(bridge.findMethod(FindMethod.create().matcher(
-                    MethodMatcher.create().declaredClass(mcCls).paramTypes("long").returnType("org.telegram.tgnet.TLRPC$InputChannel")
+                    MethodMatcher.create().declaredClass(mcCls).paramTypes("long").returnType(tlInputChannelCls)
             )));
             if (inputChan != null) methods.put("MessagesController#getInputChannel", inputChan.getName());
         }
@@ -595,7 +729,7 @@ public class TelegramDexKitResolver {
             // putMessages calls storageQueue.postRunnable(...) with messages_Messages
             for (MethodData m : bridge.findMethod(FindMethod.create().matcher(
                     MethodMatcher.create().declaredClass(msCls).paramTypes(
-                            "int", "int", "int", "long", "long", "org.telegram.tgnet.TLRPC$messages_Messages", "boolean"
+                            "int", "int", "int", "long", "long", tlMessagesMessagesCls, "boolean"
                     ).returnType("void")
             ))) {
                 if (dqCls != null) {
@@ -784,6 +918,434 @@ public class TelegramDexKitResolver {
         if (sendShot != null) {
             classes.put("org.telegram.messenger.SecretChatHelper", sendShot.getClassName());
             methods.put("SecretChatHelper#sendScreenshotMessage", sendShot.getName());
+        }
+
+        // 18. AndroidUtilities & isTabletInternal()
+        ClassData androidUtils = first(bridge.findClass(FindClass.create().matcher(
+                ClassMatcher.create().fields(FieldsMatcher.create()
+                        .addForType("android.graphics.Point")
+                        .addForType("android.util.DisplayMetrics")
+                        .addForType("java.lang.Boolean"))
+        )));
+        if (androidUtils != null) {
+            classes.put("org.telegram.messenger.AndroidUtilities", androidUtils.getName());
+            for (MethodData m : androidUtils.findMethod(FindMethod.create().matcher(
+                    MethodMatcher.create().paramCount(0).returnType("boolean")
+            ))) {
+                boolean callsGetBool = false;
+                for (MethodData inv : m.getInvokes()) {
+                    if (inv.getClassName().equals("android.content.res.Resources")
+                            && inv.getName().equals("getBoolean")) {
+                        callsGetBool = true;
+                        break;
+                    }
+                }
+                if (callsGetBool) {
+                    methods.put("AndroidUtilities#isTabletInternal", m.getName());
+                    break;
+                }
+            }
+        }
+
+        // 19. FileLoadOperation ("writeFileQueue") & updateParams(131072, 524288) & chunk/request fields
+        ClassData flo = first(bridge.findClass(FindClass.create().matcher(
+                ClassMatcher.create().usingStrings("writeFileQueue")
+        )));
+        if (flo != null) {
+            classes.put("org.telegram.messenger.FileLoadOperation", flo.getName());
+            MethodData floUpdateParams = first(flo.findMethod(FindMethod.create().matcher(
+                    MethodMatcher.create().paramCount(0).returnType("void")
+                            .usingNumbers(131072, 524288)
+            )));
+            if (floUpdateParams != null) {
+                methods.put("FileLoadOperation#updateParams", floUpdateParams.getName());
+                java.util.List<String> reqFields = new java.util.ArrayList<>();
+                for (UsingFieldData uf : floUpdateParams.getUsingFields()) {
+                    if (!"Write".equals(String.valueOf(uf.getUsingType()))) continue;
+                    FieldData fd = uf.getField();
+                    if (!fd.getClassName().equals(flo.getName())) continue;
+                    if (fd.getTypeName().equals("int") && !fields.containsKey("FileLoadOperation#downloadChunkSizeBig")) {
+                        fields.put("FileLoadOperation#downloadChunkSizeBig", fd.getName());
+                    } else if ((fd.getTypeName().equals("byte") || fd.getTypeName().equals("int"))
+                            && !fd.getName().equals(fields.get("FileLoadOperation#downloadChunkSizeBig"))
+                            && !reqFields.contains(fd.getName())) {
+                        reqFields.add(fd.getName());
+                    }
+                }
+                if (!reqFields.isEmpty()) {
+                    fields.put("FileLoadOperation#maxDownloadRequests", reqFields.get(0));
+                }
+                if (reqFields.size() >= 2) {
+                    fields.put("FileLoadOperation#maxDownloadRequestsBig", reqFields.get(1));
+                }
+            }
+        }
+
+        // 20. ChatActivity$ChatMessageCellDelegate & didPressImage(ChatMessageCell, float, float, boolean)
+        String cmcCls = classes.get("org.telegram.ui.Cells.ChatMessageCell");
+        if (chatCls != null && cmcCls != null) {
+            for (ClassData cd : bridge.findClass(FindClass.create().matcher(
+                    ClassMatcher.create().fields(FieldsMatcher.create().addForType(chatCls))
+            ))) {
+                MethodData didPressImg = first(cd.findMethod(FindMethod.create().matcher(
+                        MethodMatcher.create()
+                                .paramTypes(cmcCls, "float", "float", "boolean")
+                                .returnType("void")
+                )));
+                if (didPressImg != null) {
+                    classes.put("org.telegram.ui.ChatActivity$ChatMessageCellDelegate", cd.getName());
+                    methods.put("ChatActivity$ChatMessageCellDelegate#didPressImage", didPressImg.getName());
+                    break;
+                }
+            }
+        }
+
+        // 21. ChatActivity#processSelectedOption(int) & hasSelectedNoforwardsMessage()
+        if (chatCls != null) {
+            MethodData procOpt = first(bridge.findMethod(FindMethod.create().matcher(
+                    MethodMatcher.create().declaredClass(chatCls)
+                            .paramTypes("int").returnType("void")
+                            .usingStrings("android.intent.extra.STREAM")
+            )));
+            if (procOpt != null) {
+                methods.put("ChatActivity#processSelectedOption", procOpt.getName());
+            }
+
+            String noFwdChatMethod = methods.get("MessagesController#isChatNoForwards");
+            if (mcCls != null && noFwdChatMethod != null) {
+                for (MethodData m : bridge.findMethod(FindMethod.create().matcher(
+                        MethodMatcher.create().declaredClass(chatCls).paramCount(0).returnType("boolean")
+                ))) {
+                    for (MethodData inv : m.getInvokes()) {
+                        if (inv.getClassName().equals(mcCls) && inv.getName().equals(noFwdChatMethod)) {
+                            methods.put("ChatActivity#hasSelectedNoforwardsMessage", m.getName());
+                            break;
+                        }
+                    }
+                    if (methods.containsKey("ChatActivity#hasSelectedNoforwardsMessage")) break;
+                }
+            }
+        }
+
+        // 22. ProfileActivity#updateProfileData(boolean) & createActionBarMenu(boolean)
+        MethodData updateProf = first(bridge.findMethod(FindMethod.create().matcher(
+                MethodMatcher.create().declaredClass("org.telegram.ui.ProfileActivity")
+                        .paramTypes("boolean").returnType("void")
+                        .usingStrings("OnlineCount", "Members")
+        )));
+        if (updateProf != null) {
+            methods.put("ProfileActivity#updateProfileData", updateProf.getName());
+        }
+
+        String abMenuItemCls = classes.get("org.telegram.ui.ActionBar.ActionBarMenuItem");
+        String addSubItemMethod = methods.get("ActionBarMenuItem#addSubItem");
+        MethodData createMenu = first(bridge.findMethod(FindMethod.create().matcher(
+                MethodMatcher.create().declaredClass("org.telegram.ui.ProfileActivity")
+                        .paramTypes("boolean").returnType("void")
+                        .usingStrings("DeleteTopics")
+        )));
+        if (createMenu == null && abMenuItemCls != null && addSubItemMethod != null) {
+            for (MethodData m : bridge.findMethod(FindMethod.create().matcher(
+                    MethodMatcher.create().declaredClass("org.telegram.ui.ProfileActivity")
+                            .paramTypes("boolean").returnType("void")
+            ))) {
+                for (MethodData inv : m.getInvokes()) {
+                    if (inv.getClassName().equals(abMenuItemCls) && inv.getName().equals(addSubItemMethod)) {
+                        createMenu = m;
+                        break;
+                    }
+                }
+                if (createMenu != null) break;
+            }
+        }
+        if (createMenu != null) {
+            methods.put("ProfileActivity#createActionBarMenu", createMenu.getName());
+        }
+
+        // 23. PhotoViewer#setIsAboutToSwitchToIndex(boolean, boolean, boolean, int)
+        MethodData switchIdx = first(bridge.findMethod(FindMethod.create().matcher(
+                MethodMatcher.create().declaredClass("org.telegram.ui.PhotoViewer")
+                        .paramTypes("boolean", "boolean", "boolean", "int").returnType("void")
+                        .usingStrings("AutoDownloadPreloadVideoInfo")
+        )));
+        if (switchIdx == null) {
+            for (MethodData m : bridge.findMethod(FindMethod.create().matcher(
+                    MethodMatcher.create().declaredClass("org.telegram.ui.PhotoViewer")
+                            .paramTypes("boolean", "boolean", "boolean", "int").returnType("void")
+            ))) {
+                for (UsingFieldData uf : m.getUsingFields()) {
+                    if (uf.getField().getClassName().equals("org.telegram.ui.PhotoViewer")
+                            && uf.getField().getTypeName().equals("android.widget.ImageView")) {
+                        switchIdx = m;
+                        break;
+                    }
+                }
+                if (switchIdx != null) break;
+            }
+        }
+        if (switchIdx != null) {
+            methods.put("PhotoViewer#setIsAboutToSwitchToIndex", switchIdx.getName());
+        }
+
+        // 24. ChatMessageCell#currentTimeString from measureTime
+        if (cmcCls != null && methods.containsKey("ChatMessageCell#measureTime")) {
+            MethodData mt = first(bridge.findMethod(FindMethod.create().matcher(
+                    MethodMatcher.create().declaredClass(cmcCls)
+                            .name(methods.get("ChatMessageCell#measureTime"))
+                            .paramCount(1).returnType("void")
+            )));
+            if (mt != null) {
+                for (UsingFieldData uf : mt.getUsingFields()) {
+                    FieldData fd = uf.getField();
+                    if (fd.getClassName().equals(cmcCls) && fd.getTypeName().equals("java.lang.CharSequence")) {
+                        fields.put("ChatMessageCell#currentTimeString", fd.getName());
+                        break;
+                    }
+                }
+            }
+        }
+
+        // 25. MessageObject#isSecret, isSecretMedia, canForwardMessage
+        if (msgObjCls != null) {
+            for (MethodData m : bridge.findMethod(FindMethod.create().matcher(
+                    MethodMatcher.create().declaredClass(msgObjCls).paramCount(0).returnType("boolean")
+            ))) {
+                boolean readsTtl = false;
+                boolean readsTtlSec = false;
+                boolean readsMedia = false;
+                boolean readsNoFwd = false;
+                for (UsingFieldData uf : m.getUsingFields()) {
+                    String fn = uf.getField().getName();
+                    if ("ttl".equals(fn)) readsTtl = true;
+                    else if ("ttl_seconds".equals(fn)) readsTtlSec = true;
+                    else if ("media".equals(fn)) readsMedia = true;
+                    else if ("noforwards".equals(fn)) readsNoFwd = true;
+                }
+                if (readsTtl && readsTtlSec && !methods.containsKey("MessageObject#isSecret")) {
+                    methods.put("MessageObject#isSecret", m.getName());
+                } else if (readsMedia && readsTtlSec && !readsTtl && !methods.containsKey("MessageObject#isSecretMedia")) {
+                    methods.put("MessageObject#isSecretMedia", m.getName());
+                } else if (readsNoFwd && !methods.containsKey("MessageObject#canForwardMessage")) {
+                    methods.put("MessageObject#canForwardMessage", m.getName());
+                }
+            }
+        }
+
+        // 26. Browser & openUrl(Context, String)
+        MethodData browserOpen = first(bridge.findMethod(FindMethod.create().matcher(
+                MethodMatcher.create().usingStrings("android.support.customtabs.extra.SESSION")
+        )));
+        if (browserOpen != null) {
+            String browserCls = browserOpen.getClassName();
+            classes.put("org.telegram.messenger.browser.Browser", browserCls);
+            MethodData openUrl = first(bridge.findMethod(FindMethod.create().matcher(
+                    MethodMatcher.create().declaredClass(browserCls)
+                            .paramTypes("android.content.Context", "java.lang.String")
+                            .returnType("void")
+            )));
+            if (openUrl != null) {
+                methods.put("Browser#openUrl", openUrl.getName());
+            }
+        }
+
+        // 27. StoriesController, hasStories(), hasStoriesPeer(long)
+        if (mcCls != null) {
+            ClassData mcData = first(bridge.findClass(FindClass.create().matcher(ClassMatcher.create().className(mcCls))));
+            if (mcData != null) {
+                for (MethodData m : mcData.findMethod(FindMethod.create().matcher(
+                        MethodMatcher.create().paramCount(0)
+                ))) {
+                    String ret = m.getReturnTypeName();
+                    if (ret.startsWith("java.") || ret.startsWith("android.") || ret.equals("void") || ret.contains("[")) continue;
+                    ClassData cand = first(bridge.findClass(FindClass.create().matcher(
+                            ClassMatcher.create().className(ret)
+                                    .usingStrings("stories_hidden")
+                    )));
+                    if (cand != null) {
+                        classes.put("org.telegram.ui.Stories.StoriesController", ret);
+                        break;
+                    }
+                }
+            }
+        }
+
+        // 28. VoIPHelper (static void method taking TLRPC$User + Activity + UserFull)
+        if (tlUserCls != null && tlUserFullCls != null) {
+            for (MethodData m : bridge.findMethod(FindMethod.create().matcher(
+                    MethodMatcher.create().returnType("void")
+                            .paramTypes(tlUserCls, "boolean", "boolean", "android.app.Activity", tlUserFullCls, null)
+            ))) {
+                classes.put("org.telegram.ui.Components.voip.VoIPHelper", m.getClassName());
+                break;
+            }
+        }
+
+        // 29. Theme#isCurrentThemeDark() (invokes ThemeInfo#isDark() directly without negation)
+        String themeCls = classes.get("org.telegram.ui.ActionBar.Theme");
+        if (themeCls != null) {
+            MethodData themeInfoIsDark = first(bridge.findMethod(FindMethod.create().matcher(
+                    MethodMatcher.create().paramCount(0).returnType("boolean")
+                            .usingStrings("Dark Blue", "Night", "Arctic Blue")
+            )));
+            if (themeInfoIsDark != null) {
+                String tiCls = themeInfoIsDark.getClassName();
+                String tiMethod = themeInfoIsDark.getName();
+                String bestDarkMethod = null;
+                int bestOpCount = Integer.MAX_VALUE;
+                for (MethodData m : bridge.findMethod(FindMethod.create().matcher(
+                        MethodMatcher.create().declaredClass(themeCls).paramCount(0).returnType("boolean")
+                ))) {
+                    boolean callsIsDark = false;
+                    for (MethodData inv : m.getInvokes()) {
+                        if (inv.getClassName().equals(tiCls) && inv.getName().equals(tiMethod)) {
+                            callsIsDark = true;
+                            break;
+                        }
+                    }
+                    if (callsIsDark) {
+                        int opCount = m.getOpCodes().size();
+                        if (opCount < bestOpCount) {
+                            bestOpCount = opCount;
+                            bestDarkMethod = m.getName();
+                        }
+                    }
+                }
+                if (bestDarkMethod != null) {
+                    methods.put("Theme#isCurrentThemeDark", bestDarkMethod);
+                }
+            }
+        }
+
+        // 30. MessagesController#dialogMessage (LongSparseArray) & dialogMessagesByIds (SparseArray)
+        String lsaCls = classes.get("androidx.collection.LongSparseArray");
+        if (mcCls != null && msgObjCls != null && lsaCls != null) {
+            Map<String, Integer> lsaCounts = new HashMap<>();
+            Map<String, Integer> saCounts = new HashMap<>();
+            for (MethodData m : bridge.findMethod(FindMethod.create().matcher(
+                    MethodMatcher.create().declaredClass(mcCls)
+            ))) {
+                boolean touchesMsgObj = false;
+                for (MethodData inv : m.getInvokes()) {
+                    if (inv.getClassName().equals(msgObjCls)) {
+                        touchesMsgObj = true;
+                        break;
+                    }
+                }
+                if (!touchesMsgObj) continue;
+                java.util.HashSet<String> seenLsa = new java.util.HashSet<>();
+                java.util.HashSet<String> seenSa = new java.util.HashSet<>();
+                for (UsingFieldData uf : m.getUsingFields()) {
+                    FieldData fd = uf.getField();
+                    if (!fd.getClassName().equals(mcCls)) continue;
+                    String ft = fd.getTypeName();
+                    if (ft.equals(lsaCls) && seenLsa.add(fd.getName())) {
+                        lsaCounts.put(fd.getName(), lsaCounts.getOrDefault(fd.getName(), 0) + 1);
+                    } else if (ft.equals("android.util.SparseArray") && seenSa.add(fd.getName())) {
+                        saCounts.put(fd.getName(), saCounts.getOrDefault(fd.getName(), 0) + 1);
+                    }
+                }
+            }
+            String bestLsa = null;
+            int bestLsaCnt = 0;
+            for (Map.Entry<String, Integer> e : lsaCounts.entrySet()) {
+                if (e.getValue() > bestLsaCnt) {
+                    bestLsaCnt = e.getValue();
+                    bestLsa = e.getKey();
+                }
+            }
+            if (bestLsa != null) {
+                fields.put("MessagesController#dialogMessage", bestLsa);
+            }
+            String bestSa = null;
+            int bestSaCnt = 0;
+            for (Map.Entry<String, Integer> e : saCounts.entrySet()) {
+                if (e.getValue() > bestSaCnt) {
+                    bestSaCnt = e.getValue();
+                    bestSa = e.getKey();
+                }
+            }
+            if (bestSa != null) {
+                fields.put("MessagesController#dialogMessagesByIds", bestSa);
+            }
+        }
+    }
+
+    /**
+     * Resolves R8-obfuscated tgnet TL classes (Telegram 13.5.0+) using unobfuscated TL field names
+     * and unique 32-bit MTProto constructor IDs embedded in serializeToStream().
+     */
+    private static void resolveObfuscatedTlClasses(DexKitBridge bridge, Map<String, String> classes) {
+        // Fast check: if TLRPC$User is unobfuscated, tgnet is not obfuscated
+        if (first(bridge.findClass(FindClass.create().matcher(
+                ClassMatcher.create().className("org.telegram.tgnet.TLRPC$User")
+        ))) != null) {
+            return;
+        }
+
+        // 1. Structural TLObject subclasses by unobfuscated TL field names
+        for (ClassData cd : bridge.findClass(FindClass.create().matcher(
+                ClassMatcher.create().superClass("org.telegram.tgnet.TLObject")
+        ))) {
+            java.util.HashSet<String> fnames = new java.util.HashSet<>();
+            for (FieldData fd : cd.getFields()) {
+                fnames.add(fd.getName());
+            }
+            if (fnames.contains("phone") && fnames.contains("first_name")
+                    && fnames.contains("username") && fnames.contains("bot") && fnames.contains("access_hash")) {
+                classes.put("org.telegram.tgnet.TLRPC$User", cd.getName());
+            } else if (fnames.contains("about") && fnames.contains("blocked") && fnames.contains("common_chats_count")) {
+                classes.put("org.telegram.tgnet.TLRPC$UserFull", cd.getName());
+            } else if (fnames.contains("title") && fnames.contains("noforwards")
+                    && fnames.contains("broadcast") && fnames.contains("megagroup")) {
+                classes.put("org.telegram.tgnet.TLRPC$Chat", cd.getName());
+            } else if (fnames.contains("messages") && fnames.contains("chats")
+                    && fnames.contains("users") && fnames.contains("count")
+                    && fnames.contains("pts") && fnames.contains("next_rate")) {
+                classes.put("org.telegram.tgnet.TLRPC$messages_Messages", cd.getName());
+            } else if (fnames.contains("user_id") && fnames.contains("chat_id")
+                    && fnames.contains("channel_id") && fnames.contains("access_hash") && fnames.size() <= 8) {
+                classes.put("org.telegram.tgnet.TLRPC$InputPeer", cd.getName());
+            } else if (fnames.contains("channel_id") && fnames.contains("access_hash") && fnames.size() <= 4) {
+                classes.put("org.telegram.tgnet.TLRPC$InputChannel", cd.getName());
+            }
+        }
+
+        // 2. Exact MTProto TL classes via unique 32-bit constructor ID in serializeToStream()
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.tl.TL_account$updateStatus", 0x6628562c);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_messages_readHistory", 0x0e306d3a);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_channels_readHistory", 0xcc104937);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_messages_readMessageContents", 0x36a73f77);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_channels_readMessageContents", 0xeab5dc38);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_messages_readEncryptedHistory", 0x7f4b690a);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_messages_readDiscussion", 0xf731a9f4);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_messages_setTyping", 0x58943ee2);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_messages_setEncryptedTyping", 0x791451ed);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.tl.TL_stories$TL_stories_readStories", 0xa556dac8);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.tl.TL_stories$TL_stories_incrementStoryViews", 0xb2028afb);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.tl.TL_update$TL_updateDeleteMessages", 0xa20db0e5);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.tl.TL_update$TL_updateDeleteChannelMessages", 0xc32d5b12);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_inputPeerChannel", 0x27bcbbfc);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_messages_affectedMessages", 0x84d19185);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_messages_sendMultiMedia", 0x1bf89d74);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_messages_sendReaction", 0xd30d78d4);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_messages_sendPaidReaction", 0x58bbcb50);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_messages_getSponsoredMessages", 0x3d6ce850);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_messages_viewSponsoredMessage", 0x269e3643);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_contacts_getSponsoredPeers", 0xb6c8c393);
+        resolveTlByConstructor(bridge, classes, "org.telegram.tgnet.TLRPC$TL_messages_sendScreenshotNotification", 0xa1405817);
+    }
+
+    private static void resolveTlByConstructor(
+            DexKitBridge bridge,
+            Map<String, String> classes,
+            String logicalName,
+            int constructorId
+    ) {
+        MethodData m = first(bridge.findMethod(FindMethod.create().matcher(
+                MethodMatcher.create().name("serializeToStream").usingNumbers(constructorId)
+        )));
+        if (m != null) {
+            classes.put(logicalName, m.getClassName());
         }
     }
 
