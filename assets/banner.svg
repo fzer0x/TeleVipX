@@ -160,7 +160,7 @@
     <rect x="268" y="48" width="530" height="36" rx="18" fill="#0F172A" fill-opacity="0.85" stroke="#38BDF8" stroke-opacity="0.4" stroke-width="1.2"/>
     <circle class="status-dot" cx="288" cy="66" r="5.5" fill="#10B981"/>
     <text x="305" y="71.5" class="mono" font-size="14.5" font-weight="700" fill="#E2E8F0" letter-spacing="0.6">
-      v1.1.1  •  LIBXPOSED API 102  •  R8 / DEXKIT v10
+      v1.1.2  •  LIBXPOSED API 102  •  R8 / DEXKIT v10
     </text>
 
     <!-- Hero Title -->
