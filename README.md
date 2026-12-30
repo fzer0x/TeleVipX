@@ -4,47 +4,32 @@
   <img src="./assets/banner.svg" alt="TeleVip X — Next-Generation Telegram Xposed Module" width="100%" />
 </a>
 
-<br /><br />
-
-<!-- Primary Badges -->
 <p>
   <a href="https://github.com/fzer0x/TeleVipX/releases">
-    <img src="https://img.shields.io/badge/Version-v1.1.1-2AABEE?style=for-the-badge&logo=github&logoColor=white" alt="Version v1.1.1" />
+    <img src="https://img.shields.io/badge/v1.1.1-2AABEE?style=flat-square&logo=github&logoColor=white" alt="Version v1.1.1" />
   </a>
   <a href="https://github.com/fzer0x/TeleVipX/actions/workflows/ci.yml">
-    <img src="https://img.shields.io/github/actions/workflow/status/fzer0x/TeleVipX/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=Android%20CI" alt="Android CI" />
+    <img src="https://img.shields.io/github/actions/workflow/status/fzer0x/TeleVipX/ci.yml?branch=main&style=flat-square&logo=githubactions&logoColor=white&label=CI" alt="Android CI" />
   </a>
-  <img src="https://img.shields.io/badge/Android-8.1%20%E2%80%93%2016%20(SDK%2027--36)-10B981?style=for-the-badge&logo=android&logoColor=white" alt="Android 8.1 to 16" />
-  <img src="https://img.shields.io/badge/LibXposed-API%20102-6366F1?style=for-the-badge&logo=kotlin&logoColor=white" alt="LibXposed API 102" />
-</p>
-
-<!-- Secondary Badges -->
-<p>
-  <img src="https://img.shields.io/badge/R8%20%2F%20DexKit-Schema%20v10-8B5CF6?style=for-the-badge&logo=androidstudio&logoColor=white" alt="R8 and DexKit v10" />
-  <img src="https://img.shields.io/badge/Telegram%20Clients-21%2B%20Supported-0EA5E9?style=for-the-badge&logo=telegram&logoColor=white" alt="21+ Supported Telegram Clients" />
+  <img src="https://img.shields.io/badge/Android-8.1%E2%80%9316-10B981?style=flat-square&logo=android&logoColor=white" alt="Android 8.1 to 16" />
+  <img src="https://img.shields.io/badge/LibXposed-API%20102-6366F1?style=flat-square&logo=kotlin&logoColor=white" alt="LibXposed API 102" />
+  <img src="https://img.shields.io/badge/DexKit-R8%20v10-8B5CF6?style=flat-square&logo=androidstudio&logoColor=white" alt="R8 and DexKit v10" />
+  <img src="https://img.shields.io/badge/Clients-21%2B-0EA5E9?style=flat-square&logo=telegram&logoColor=white" alt="21+ Supported Telegram Clients" />
   <a href="./LICENSE">
-    <img src="https://img.shields.io/badge/License-GPL--3.0-F59E0B?style=for-the-badge&logo=gnu&logoColor=white" alt="GPL-3.0 License" />
+    <img src="https://img.shields.io/badge/License-GPL--3.0-F59E0B?style=flat-square&logo=gnu&logoColor=white" alt="GPL-3.0 License" />
   </a>
   <a href="https://t.me/+gZj737b2yho4ODdi">
-    <img src="https://img.shields.io/badge/Telegram-Updates%20Channel-26A5E4?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram Updates Channel" />
+    <img src="https://img.shields.io/badge/Telegram-Updates-26A5E4?style=flat-square&logo=telegram&logoColor=white" alt="Telegram Updates Channel" />
   </a>
 </p>
 
-<!-- Quick Navigation -->
 <p>
-  <a href="#-at-a-glance">✨ Highlights</a>
-  &nbsp;·&nbsp;
-  <a href="#-complete-feature-overview">👻 Features</a>
-  &nbsp;·&nbsp;
-  <a href="#%EF%B8%8F-libxposed-api-102-architecture--companion-app">⚙️ Architecture</a>
-  &nbsp;·&nbsp;
-  <a href="#-supported-telegram-clients">📱 Clients</a>
-  &nbsp;·&nbsp;
-  <a href="#-requirements--quick-start">🚀 Quick Start</a>
-  &nbsp;·&nbsp;
+  <a href="#-at-a-glance">✨ Highlights</a> ·
+  <a href="#-complete-feature-overview">👻 Features</a> ·
+  <a href="#%EF%B8%8F-libxposed-api-102-architecture--companion-app">⚙️ Architecture</a> ·
+  <a href="#-supported-telegram-clients">📱 Clients</a> ·
+  <a href="#-requirements--quick-start">🚀 Setup</a> ·
   <a href="./CHANGELOG.md">📜 Changelog</a>
-  &nbsp;·&nbsp;
-  <a href="#-credits--attribution">🙏 Credits</a>
 </p>
 
 </div>
@@ -52,8 +37,8 @@
 > [!IMPORTANT]
 > **Fork & Discontinued Upstream Notice:**
 > **TeleVip X** is an **independent, actively maintained fork** of the **discontinued / archived original project [mustafa1dev/TeleVip-LSPosed](https://github.com/mustafa1dev/TeleVip-LSPosed)** by **@mustafa1dev**.
-> The original repository is no longer maintained. Full credit for the original TeleVip foundation, architecture, and core features belongs to **@mustafa1dev** (and [Re-Telegram](https://github.com/Sakion-Team/Re-Telegram)).
-> **TeleVip X** continues development with a full modernization for **libxposed API 102**, automatic **R8 / DexKit v10** resolution (including Telegram 13.5.0+ obfuscated `tgnet`), **Per-Chat Privacy Profiles**, **Scheduled Ghost Mode & Quick Settings Tile**, a **Material 3 Companion App**, live unhooking, security hardening, and a refreshed Telegram-native UI.
+> Full credit for the original TeleVip foundation, architecture, and core features belongs to **@mustafa1dev** (and [Re-Telegram](https://github.com/Sakion-Team/Re-Telegram)).
+> **TeleVip X** continues development with a full modernization for **libxposed API 102**, automatic **R8 / DexKit v10** resolution (incl. Telegram 13.5.0+ obfuscated `tgnet`), **Per-Chat Privacy Profiles**, **Scheduled Ghost Mode & Quick Settings Tile**, a **Material 3 Companion App**, live unhooking, security hardening, and a refreshed Telegram-native UI.
 
 <p align="center">
   <img src="./assets/divider.svg" alt="" width="100%" />
@@ -61,38 +46,12 @@
 
 ## ✨ At a Glance
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>👻 Next-Level Ghost Mode</h3>
-      Full stealth with independent private/group read-receipt control, <b>voice &amp; video-note</b> read blocking, <b>Scheduled Ghost Mode</b> (same-day &amp; overnight windows), <b>Android Quick Settings Tile</b>, and on-demand <i>Mark as Read Now</i>.
-    </td>
-    <td width="50%" valign="top">
-      <h3>🛡️ Granular Per-Chat Privacy</h3>
-      Override Ghost Mode, Anti-Delete, and Secret/TTL Media Auto-Save per <code>(accountId, dialogId)</code> directly from any chat's 3-dot menu, the live <b>Ghost Toolbar Badge</b>, or the central <b>Profiles Manager</b>.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>🧬 Hybrid R8 / DexKit v10 Engine</h3>
-      Automatic bytecode resolution for <b>Telegram 13.5.0+</b> R8-obfuscated <code>tgnet</code>/<code>TLRPC</code> classes &amp; 21+ clients, with Split-APK-aware disk caching and background pre-warming in <code>onPackageReady</code>.
-    </td>
-    <td width="50%" valign="top">
-      <h3>⚡ LibXposed API 102 &amp; Hot Reload</h3>
-      <b>Atomic Hot Reload</b>, <b>Live Unhooking</b> for zero runtime overhead when disabled, immediate <code>system_server</code> detach, and a unified <b>Zero-DEX-Injection</b> Telegram-native settings UI with Predictive Back.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>💬 Anti-Delete, Diffs &amp; Filters</h3>
-      Keep deleted messages with <b>deletion timestamps (<code>HH:mm</code>)</b>, track edits with async <b>word-level diffs</b> in a <code>0600</code>-hardened WAL SQLite DB, and mute group spam with <b>Keyword &amp; Regex Filters</b>.
-    </td>
-    <td width="50%" valign="top">
-      <h3>🎛️ Material 3 Companion App</h3>
-      Central Remote Config across all scoped clients, <b>Hook-Health Traffic Lights</b> (<code>🟢</code><code>🟡</code><code>🔴</code><code>⚪</code>), SAF JSON Backup &amp; Restore, DexKit Cache Manager, and <b>1-Tap PII-Sanitized Bug Reports</b>.
-    </td>
-  </tr>
-</table>
+- **👻 Next-Level Ghost Mode** — independent private/group read-receipt control, **voice & video-note** read blocking, **Scheduled Ghost Mode** (same-day & overnight windows), **Android Quick Settings Tile**, and on-demand *Mark as Read Now*.
+- **🛡️ Granular Per-Chat Privacy** — override Ghost Mode, Anti-Delete, and Secret/TTL Media Auto-Save per `(accountId, dialogId)` from any chat's 3-dot menu, the live **Ghost Toolbar Badge**, or the central **Profiles Manager**.
+- **🧬 Hybrid R8 / DexKit v10 Engine** — automatic bytecode resolution for **Telegram 13.5.0+** R8-obfuscated `tgnet`/`TLRPC` classes & 21+ clients, with Split-APK-aware disk caching and background pre-warming.
+- **⚡ LibXposed API 102 & Hot Reload** — **Atomic Hot Reload**, **Live Unhooking** for zero runtime overhead when disabled, immediate `system_server` detach, and a **Zero-DEX-Injection** Telegram-native UI with Predictive Back.
+- **💬 Anti-Delete, Diffs & Filters** — keep deleted messages with **deletion timestamps (`HH:mm`)**, track edits with async **word-level diffs** in a `0600`-hardened WAL SQLite DB, and mute group spam with **Keyword & Regex Filters**.
+- **🎛️ Material 3 Companion App** — central Remote Config across all scoped clients, **Hook-Health Traffic Lights** (`🟢`/`🟡`/`🔴`/`⚪`), SAF JSON Backup & Restore, DexKit Cache Manager, and **1-Tap PII-Sanitized Bug Reports**.
 
 <p align="center">
   <img src="./assets/divider.svg" alt="" width="100%" />
@@ -204,30 +163,8 @@ Accessible directly from the **3-dot menu (`Chat Privacy`)** inside any **Chat**
   <img src="./assets/architecture.svg" alt="TeleVip X LibXposed API 102 Runtime Pipeline" width="100%" />
 </p>
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h4>🧩 Native LibXposed API 102 Engine</h4>
-      <ul>
-        <li>Immediate <code>detach()</code> in <code>system_server</code> &amp; non-Telegram processes</li>
-        <li><b>Live Unhooking</b> via <code>XposedRuntime.unhookByOwner()</code> for zero overhead</li>
-        <li><b>Atomic Hot Reload</b> with deterministic Hook-IDs &amp; <code>replaceHook()</code></li>
-        <li><b>Hybrid R8 / DexKit v10</b> with dynamic <code>tgnet</code>/<code>TLRPC</code> resolution &amp; Split-APK disk cache</li>
-        <li><b>Zero-DEX-Injection UI</b> built natively on <code>androidx.recyclerview</code></li>
-      </ul>
-    </td>
-    <td width="50%" valign="top">
-      <h4>🎛️ Material 3 Companion App</h4>
-      <ul>
-        <li><b>Edge-to-Edge M3 Dashboard</b> with <i>Status</i>, <i>Remote Config</i> &amp; <i>Backup &amp; Tools</i> tabs</li>
-        <li><b>Hook-Health Traffic Lights</b> (<code>🟢</code><code>🟡</code><code>🔴</code><code>⚪</code>) &amp; visual Health Summary Banner</li>
-        <li><b>Central Remote Config</b> across all scoped clients with Last-Write-Wins sync</li>
-        <li><b>SAF JSON Backup &amp; Restore</b> + remote <b>DexKit Cache Reset &amp; Hot Reload</b></li>
-        <li><b>1-Tap PII-Sanitized Bug Report</b> (redacts phones, tokens, paths &amp; IDs)</li>
-      </ul>
-    </td>
-  </tr>
-</table>
+- **Native LibXposed API 102 Engine** — immediate `detach()` in `system_server` & non-Telegram processes, **Live Unhooking** via `XposedRuntime.unhookByOwner()`, **Atomic Hot Reload** with deterministic Hook-IDs, **Hybrid R8 / DexKit v10** with dynamic `tgnet`/`TLRPC` resolution & Split-APK disk cache, and a **Zero-DEX-Injection** UI built natively on `androidx.recyclerview`.
+- **Material 3 Companion App** — Edge-to-Edge M3 dashboard (*Status*, *Remote Config*, *Backup & Tools*), **Hook-Health Traffic Lights** (`🟢`/`🟡`/`🔴`/`⚪`), central `RemotePreferences` sync (Last-Write-Wins), **SAF JSON Backup & Restore**, remote **DexKit Cache Reset & Hot Reload**, and **1-Tap PII-Sanitized Bug Reports** (redacts phone numbers, tokens, paths & IDs).
 
 <p align="center">
   <img src="./assets/divider.svg" alt="" width="100%" />
@@ -239,19 +176,29 @@ Accessible directly from the **3-dot menu (`Chat Privacy`)** inside any **Chat**
 <summary><b>View all 21+ supported Telegram clients &amp; package names</b> (incl. Telegram 13.5.0+ R8 builds)</summary>
 <br />
 
-| Client | Package Name | Client | Package Name |
-| :--- | :--- | :--- | :--- |
-| **Telegram** *(R8 13.5.0+)* | `org.telegram.messenger` | **iMe** | `com.iMe.android` |
-| **Telegram Beta** *(R8 13.5.0+)* | `org.telegram.messenger.beta` | **iMe Direct** | `com.iMe.android.web` |
-| **Telegram Web** *(R8 13.5.0+)* | `org.telegram.messenger.web` | **X Plus** | `com.xplus.messenger` |
-| **Plus Messenger** | `org.telegram.plus` | **ForkClient** | `org.forkgram.messenger` |
-| **TG Connect** | `com.tgconnect.android` | **ForkClient Beta** | `org.forkclient.messenger.beta` |
-| **Nagram** | `xyz.nextalone.nagram` | **Forkgram Classic** | `org.forkgram.classic` |
-| **NagramX** | `nu.gpu.nagram` | **Telegraph** | `ir.ilmili.telegraph` |
-| **Nagram XF** | `fork.risin42.nagramx` | **Telega** | `ru.dahl.messenger` |
-| **Nekogram** | `tw.nekomimi.nekogram` | **Momogram** | `nekox.messenger.broken` |
-| **Cherrygram** | `uz.unnarsx.cherrygram` | **Turrit** | `org.telegram.group` |
-| **Nicegram** | `app.nicegram` | | |
+| Client | Package Name |
+| :--- | :--- |
+| **Telegram** *(R8 13.5.0+)* | `org.telegram.messenger` |
+| **Telegram Beta** *(R8 13.5.0+)* | `org.telegram.messenger.beta` |
+| **Telegram Web** *(R8 13.5.0+)* | `org.telegram.messenger.web` |
+| **Plus Messenger** | `org.telegram.plus` |
+| **TG Connect** | `com.tgconnect.android` |
+| **Nagram** | `xyz.nextalone.nagram` |
+| **NagramX** | `nu.gpu.nagram` |
+| **Nagram XF** | `fork.risin42.nagramx` |
+| **Nekogram** | `tw.nekomimi.nekogram` |
+| **Cherrygram** | `uz.unnarsx.cherrygram` |
+| **Nicegram** | `app.nicegram` |
+| **iMe** | `com.iMe.android` |
+| **iMe Direct** | `com.iMe.android.web` |
+| **X Plus** | `com.xplus.messenger` |
+| **ForkClient** | `org.forkgram.messenger` |
+| **ForkClient Beta** | `org.forkclient.messenger.beta` |
+| **Forkgram Classic** | `org.forkgram.classic` |
+| **Telegraph** | `ir.ilmili.telegraph` |
+| **Telega** | `ru.dahl.messenger` |
+| **Momogram** | `nekox.messenger.broken` |
+| **Turrit** | `org.telegram.group` |
 
 </details>
 
@@ -261,14 +208,9 @@ Accessible directly from the **3-dot menu (`Chat Privacy`)** inside any **Chat**
 
 ## 🚀 Requirements & Quick Start
 
-1. **System Requirements**
-   - Android **8.1 – 16** (SDK 27 – SDK 36)
-   - A **libxposed API 102+** framework (e.g., **Vector 2.2+** / LSPosed API 102+)
-2. **Install & Scope**
-   - Install the latest **TeleVip X** APK from [Releases](https://github.com/fzer0x/TeleVipX/releases) or our [Telegram Channel](https://t.me/+gZj737b2yho4ODdi)
-   - Enable **TeleVip X** in your Xposed manager and scope it to your Telegram client(s)
-3. **Configure & Reload**
-   - Force-stop and reopen Telegram — or open the **TeleVip X Companion App** to configure features centrally and trigger **Hot Reload All**
+1. **System Requirements** — Android **8.1 – 16** (SDK 27 – SDK 36) with a **libxposed API 102+** framework (e.g., **Vector 2.2+** / LSPosed API 102+)
+2. **Install & Scope** — Install the latest **TeleVip X** APK from [Releases](https://github.com/fzer0x/TeleVipX/releases) or our [Telegram Channel](https://t.me/+gZj737b2yho4ODdi), enable it in your Xposed manager, and scope it to your Telegram client(s)
+3. **Configure & Reload** — Force-stop and reopen Telegram, or use the **TeleVip X Companion App** to configure features centrally and trigger **Hot Reload All**
 
 > [!TIP]
 > Add the **Ghost Mode Quick Settings Tile** to your Android status bar for instant 1-tap stealth, or pick a **1-Tap Preset** (*Stealth Max*, *Balanced*, *Minimal*) inside TeleVip Settings to get started in seconds.
@@ -283,13 +225,14 @@ Accessible directly from the **3-dot menu (`Chat Privacy`)** inside any **Chat**
 
 All TeleVip X releases, previews, and announcements are published on Telegram:
 
-<a href="https://t.me/+gZj737b2yho4ODdi">
-  <img src="https://img.shields.io/badge/Join%20TeleVip%20X%20on%20Telegram-2AABEE?style=for-the-badge&logo=telegram&logoColor=white" alt="Join TeleVip X on Telegram" />
-</a>
-&nbsp;
-<a href="./CHANGELOG.md">
-  <img src="https://img.shields.io/badge/Read%20Full%20Changelog-6366F1?style=for-the-badge&logo=markdown&logoColor=white" alt="Read Full Changelog" />
-</a>
+<p>
+  <a href="https://t.me/+gZj737b2yho4ODdi">
+    <img src="https://img.shields.io/badge/Join%20Telegram%20Channel-2AABEE?style=flat-square&logo=telegram&logoColor=white" alt="Join TeleVip X on Telegram" />
+  </a>
+  <a href="./CHANGELOG.md">
+    <img src="https://img.shields.io/badge/Full%20Changelog-6366F1?style=flat-square&logo=markdown&logoColor=white" alt="Read Full Changelog" />
+  </a>
+</p>
 
 </div>
 
@@ -314,8 +257,6 @@ See the [LICENSE](./LICENSE) file for full details.
 - **Original Project (Discontinued / Dead Upstream):** [**TeleVip-LSPosed**](https://github.com/mustafa1dev/TeleVip-LSPosed) by **[@mustafa1dev](https://github.com/mustafa1dev)** — TeleVip X is a direct fork of this discontinued project. All credit for the original codebase, multi-client obfuscation architecture, and core Telegram hooks goes to **@mustafa1dev**.
 - **Partially based on:** [**Re-Telegram**](https://github.com/Sakion-Team/Re-Telegram) by **Sakion-Team**.
 - **Fork & Modernization (TeleVip X):** Maintained by **[fzer0x](https://github.com/fzer0x)** — libxposed API 102 migration, atomic Hot Reload, live unhooking, R8/DexKit v10 automation, Per-Chat Privacy Profiles, Scheduled Ghost Mode & QS Tile, Material 3 Companion App (Remote Config, SAF Backup/Restore, DexKit Cache Manager, Hook-Health Telemetry, PII-Sanitized Bug Report), security hardening, and Telegram-native UI redesign.
-
-<br />
 
 <div align="center">
   <img src="./assets/footer.svg" alt="TeleVip X — Open Source under GPLv3" width="100%" />
